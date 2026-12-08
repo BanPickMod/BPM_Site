@@ -81,17 +81,24 @@ export function validateKit(kit: Kit) {
 export function parseProject(value: unknown, kit: Kit): Project {
   const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
   if (!record(value) || ![1,2,3,4].includes(value.schemaVersion as number) || value.kitId !== kit.kitId || value.assetVersion !== kit.assetVersion && !kit.compatibleAssetVersions?.includes(value.assetVersion as number)) throw Error("Unsupported project or asset version");
+  const sameAsset = value.assetVersion === kit.assetVersion;
   const legacy = value.schemaVersion === 1;
   const modern=Number(value.schemaVersion)>=3;
   const slots=new Set(kit.parts.flatMap(p=>[...p.slots,...(kit.legacySlots?.[p.id]??[])].map(s=>`${p.id}:${s}`)));
   const detailSlots=new Set((kit.details??[]).flatMap(d=>d.slots.map(s=>`${d.id}:${s}`)));
   const validSlot = (key: string) => slots.has(key);
   const validDetailSlot=(key:string)=>detailSlots.has(key);
-  const readColors = (input: unknown, valid=validSlot): Record<string,string> => {
+  const legacyDetailKey=(tail:string)=>/^[A-F]0[1-9]_\d{3}:[a-z]+$/.test(tail);
+  const readColors = (input: unknown, valid=validSlot, allowRetired=false): Record<string,string> => {
     if (!record(input)) throw Error("Invalid paint map");
     const result: Record<string,string> = {};
     for (const [key,color] of Object.entries(input)) {
-      if (!valid(key) || typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) throw Error("Invalid paint slot/color");
+      if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) throw Error("Invalid paint slot/color");
+      if (!valid(key)) {
+        const [, ...tail] = key.split(":");
+        if (allowRetired && MODES.includes(key.split(":")[0] as FinishMode) && legacyDetailKey(tail.join(":"))) continue;
+        throw Error("Invalid paint slot/color");
+      }
       result[key] = color;
     }
     return result;
@@ -105,7 +112,7 @@ export function parseProject(value: unknown, kit: Kit): Project {
     });
     for (const part of kit.parts.filter(p => assembled.includes(p.id))) if (!part.dependsOn.every(id => assembled.includes(id))) throw Error("Missing prerequisite");
     const assembly=emptyAssembly(),details=new Map((kit.details??[]).map(d=>[d.id,d]));
-    if(value.schemaVersion===4 && value.assetVersion===kit.assetVersion) {
+    if(value.schemaVersion===4 && sameAsset) {
       const a=v.assembly;if(!record(a)||!Array.isArray(a.installed)||!Array.isArray(a.sanded)||!record(a.gates))throw Error('Invalid assembly progress');
       const ids=(input:unknown[])=>{if(input.length>details.size||new Set(input).size!==input.length||input.some(id=>typeof id!=='string'||!details.has(id)))throw Error('Invalid assembly detail');return input as string[];};
       assembly.installed=ids(a.installed);assembly.sanded=ids(a.sanded);
@@ -123,7 +130,7 @@ export function parseProject(value: unknown, kit: Kit): Project {
       if(value.schemaVersion===4) {
         const a=v.assembly;
         if(!record(a)||!Array.isArray(a.installed)||!record(a.gates)||!Array.isArray(a.sanded))throw Error('Invalid older assembly state');
-        for(const id of [...a.installed,...Object.keys(a.gates),...a.sanded])if(typeof id!=='string'||!assembled.includes(id.split('_')[0]))throw Error('Partial detail assembly needs the original asset revision');
+        for(const id of [...a.installed,...Object.keys(a.gates),...a.sanded])if(typeof id!=='string'||!kit.parts.some(p=>p.id===id.split('_')[0]))throw Error('Invalid older assembly detail');
       }
       assembly.installed=(kit.details??[]).filter(d=>assembled.includes(d.group)).map(d=>d.id);
     }
@@ -135,7 +142,12 @@ export function parseProject(value: unknown, kit: Kit): Project {
       if (!record(v.finishes)) throw Error("Invalid surface map");
       for (const [key,f] of Object.entries(v.finishes)) {
         const [prefix,...tail] = key.split(":");
-        if (!MODES.includes(prefix as FinishMode) || !(validSlot(tail.join(":")) || modern && validDetailSlot(tail.join(":"))) || !record(f)) throw Error("Invalid surface target");
+        const target = tail.join(":");
+        if (!MODES.includes(prefix as FinishMode) || !record(f)) throw Error("Invalid surface target");
+        if (!(validSlot(target) || modern && validDetailSlot(target))) {
+          if (!sameAsset && modern && legacyDetailKey(target)) continue;
+          throw Error("Invalid surface target");
+        }
         for (const n of ["roughness","metalness","normal"]) if (typeof f[n] !== "number" || !Number.isFinite(f[n]) || f[n] < 0 || f[n] > 1) throw Error("Invalid surface value");
         for (const n of ["texture","weathering","decals"]) if (typeof f[n] !== "boolean") throw Error("Invalid surface flag");
         if (f.emissive !== undefined && (typeof f.emissive !== "number" || !Number.isFinite(f.emissive) || f.emissive < 0 || f.emissive > 3)) throw Error("Invalid glow");
@@ -151,42 +163,75 @@ export function parseProject(value: unknown, kit: Kit): Project {
       if(c.weathering!==undefined) {
         if(!record(c.weathering))throw Error('Invalid weathering map');
         for(const [key,effect] of Object.entries(c.weathering)) {
-          const [m,...tail]=key.split(':');
-          if(!MODES.includes(m as FinishMode)||!(validSlot(tail.join(':'))||validDetailSlot(tail.join(':')))||!record(effect))throw Error('Invalid weathering target');
+          const [m,...tail]=key.split(':'),target=tail.join(':');
+          if(!MODES.includes(m as FinishMode)||!record(effect))throw Error('Invalid weathering target');
+          if(!(validSlot(target)||validDetailSlot(target))) {
+            if(!sameAsset&&legacyDetailKey(target))continue;
+            throw Error('Invalid weathering target');
+          }
           const clean={} as Weathering;
           for(const k of WEATHERING_KEYS) {if(typeof effect[k]!=='number'||!Number.isFinite(effect[k])||effect[k]<0||effect[k]>1)throw Error('Invalid weathering strength');clean[k]=effect[k];}
           customization.weathering[key]=clean;
         }
       }
-      customization.detailColors=readColors(c.detailColors,key=>{const [m,...tail]=key.split(':');return MODES.includes(m as FinishMode)&&validDetailSlot(tail.join(':'));});
+      customization.detailColors=readColors(c.detailColors,key=>{const [m,...tail]=key.split(':');return MODES.includes(m as FinishMode)&&validDetailSlot(tail.join(':'));},!sameAsset);
       if(c.strokes!==undefined) {
         if(!Array.isArray(c.strokes)||c.strokes.length>MAX_STROKES)throw Error('Too many paint strokes');
         const strokeIds=new Set<string>();let total=0;
-        customization.strokes=c.strokes.map(s=>{
+        const migratedStrokes:PaintStroke[]=[];
+        for(const s of c.strokes) {
           if(!record(s)||typeof s.id!=='string'||!s.id||s.id.length>80||strokeIds.has(s.id)||!MODES.includes(s.mode as FinishMode)||typeof s.color!=='string'||!/^#[0-9a-f]{6}$/i.test(s.color)||!['round','soft'].includes(String(s.brush))||typeof s.opacity!=='number'||!Number.isFinite(s.opacity)||s.opacity<.1||s.opacity>1||typeof s.radius!=='number'||!Number.isFinite(s.radius)||s.radius<.01||s.radius>.25||!Array.isArray(s.patches)||!s.patches.length||s.patches.length>MAX_STROKE_POINTS)throw Error('Invalid paint stroke');
           let count=0;
-          const patches=s.patches.map(p=>{if(!record(p)||typeof p.detail!=='string'||typeof p.mesh!=='string'||typeof p.data!=='string')throw Error('Invalid paint patch');const patch={detail:p.detail,mesh:p.mesh,data:p.data};const points=decodePatch(patch);if(points.some(a=>!validAnchor(a,kit)))throw Error('Invalid paint surface');count+=points.length;return patch;});
+          const patches=[];
+          for(const p of s.patches) {
+            if(!record(p)||typeof p.detail!=='string'||typeof p.mesh!=='string'||typeof p.data!=='string')throw Error('Invalid paint patch');
+            const patch={detail:p.detail,mesh:p.mesh,data:p.data},points=decodePatch(patch);
+            if(points.some(a=>!validAnchor(a,kit))) {if(!sameAsset)continue;throw Error('Invalid paint surface');}
+            count+=points.length;patches.push(patch);
+          }
           total+=count;if(count>MAX_STROKE_POINTS||total>MAX_PAINT_POINTS)throw Error('Too many brush points');strokeIds.add(s.id);
-          if(s.masks!==undefined&&(!Array.isArray(s.masks)||s.masks.length>MAX_TAPES||!s.masks.every(m=>validTape(m,kit))))throw Error('Invalid stroke masking');
-          return {id:s.id,mode:s.mode,color:s.color,opacity:s.opacity,radius:s.radius,brush:s.brush,patches,...(Array.isArray(s.masks)?{masks:s.masks.map(copyTape)}:{})} as PaintStroke;
-        });
+          if(s.masks!==undefined&&(!Array.isArray(s.masks)||s.masks.length>MAX_TAPES))throw Error('Invalid stroke masking');
+          const masks=Array.isArray(s.masks)?(sameAsset?s.masks.map(m=>{if(!validTape(m,kit))throw Error('Invalid stroke masking');return copyTape(m);}):s.masks.filter(m=>validTape(m,kit)).map(copyTape)):undefined;
+          if(patches.length)migratedStrokes.push({id:s.id,mode:s.mode as FinishMode,color:s.color,opacity:s.opacity,radius:s.radius,brush:s.brush as PaintStroke['brush'],patches,...(masks?{masks}:{})});
+        }
+        customization.strokes=migratedStrokes;
       }
       if(c.masked!==undefined) {
-        if(!Array.isArray(c.masked)||new Set(c.masked).size!==c.masked.length||c.masked.some(k=>{if(typeof k!=='string')return true;const [m,id]=k.split(':');return !MODES.includes(m as FinishMode)||!details.has(id);}))throw Error('Invalid masked parts');
-        customization.masked=c.masked as string[];
+        if(!Array.isArray(c.masked)||new Set(c.masked).size!==c.masked.length)throw Error('Invalid masked parts');
+        const masked:string[]=[];
+        for(const k of c.masked) {
+          if(typeof k!=='string')throw Error('Invalid masked parts');
+          const [m,id]=k.split(':');
+          if(!MODES.includes(m as FinishMode))throw Error('Invalid masked parts');
+          if(!details.has(id)){if(!sameAsset&&/^[A-F]0[1-9]_\d{3}$/.test(id))continue;throw Error('Invalid masked parts');}
+          masked.push(k);
+        }
+        customization.masked=masked;
       }
       if(c.tapes!==undefined) {
-        if(!Array.isArray(c.tapes)||c.tapes.length>MAX_TAPES*MODES.length||c.tapes.some(t=>!record(t)||!MODES.includes(t.mode as FinishMode)||!validTape(t,kit)))throw Error('Invalid tape');
-        customization.tapes=c.tapes.map(t=>({...copyTape(t),mode:t.mode as FinishMode}));
+        if(!Array.isArray(c.tapes)||c.tapes.length>MAX_TAPES*MODES.length)throw Error('Invalid tape');
+        const tapes=[];
+        for(const t of c.tapes) {
+          if(!record(t)||!MODES.includes(t.mode as FinishMode))throw Error('Invalid tape');
+          const tapeMode=t.mode as FinishMode;
+          if(!validTape(t,kit)){if(!sameAsset)continue;throw Error('Invalid tape');}
+          tapes.push({...copyTape(t),mode:tapeMode});
+        }
+        customization.tapes=tapes;
       }
       for(const m of MODES) {if(typeof c.presets[m]!=='string'||c.presets[m].length>80)throw Error('Invalid preset');customization.presets[m]=c.presets[m];}
       const ids=new Set<string>();
-      customization.decals=c.decals.map(d=>{
+      const decals:Decal[]=[];
+      for(const d of c.decals) {
         if(!record(d)||typeof d.id!=='string'||!d.id||d.id.length>80||ids.has(d.id)||!MODES.includes(d.mode as FinishMode)||!(DECAL_TARGETS.some(t=>t.id===d.target)||d.target==='surface')||!DECAL_KINDS.includes(d.kind as Decal['kind'])||typeof d.text!=='string'||!/^[A-Za-z0-9 -]{0,12}$/.test(d.text)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid decal');
         for(const [key,min,max] of [['x',-.4,.4],['y',-.4,.4],['size',.2,1.5],['rotation',-180,180]] as const) if(typeof d[key]!=='number'||!Number.isFinite(d[key])||d[key]<min||d[key]>max)throw Error('Invalid decal transform');
-        if(d.target==='surface'&&(!validAnchor(d.anchor,kit)||typeof d.surfaceSize!=='number'||!Number.isFinite(d.surfaceSize)||d.surfaceSize<.04||d.surfaceSize>1))throw Error('Invalid free decal anchor');
-        ids.add(d.id);return {id:d.id,mode:d.mode,target:d.target,kind:d.kind,text:d.text,color:d.color,x:d.x,y:d.y,size:d.size,rotation:d.rotation,...(d.target==='surface'?{anchor:structuredClone(d.anchor),surfaceSize:d.surfaceSize}:{})} as Decal;
-      });
+        if(d.target==='surface') {
+          if(typeof d.surfaceSize!=='number'||!Number.isFinite(d.surfaceSize)||d.surfaceSize<.04||d.surfaceSize>1)throw Error('Invalid free decal anchor');
+          if(!validAnchor(d.anchor,kit)){if(!sameAsset)continue;throw Error('Invalid free decal anchor');}
+        }
+        ids.add(d.id);decals.push({id:d.id,mode:d.mode,target:d.target,kind:d.kind,text:d.text,color:d.color,x:d.x,y:d.y,size:d.size,rotation:d.rotation,...(d.target==='surface'?{anchor:structuredClone(d.anchor),surfaceSize:d.surfaceSize}:{})} as Decal);
+      }
+      customization.decals=decals;
       ids.clear();
       customization.savedThemes=c.savedThemes.map(t=>{
         if(!record(t)||typeof t.id!=='string'||!/^user-[a-z0-9-]{1,70}$/i.test(t.id)||ids.has(t.id)||typeof t.name!=='string'||!t.name.trim()||t.name.length>40)throw Error('Invalid saved theme');

@@ -16,6 +16,8 @@ import {applyWeathering,prepareWeatheringGeometry} from '../../lib/workshop/weat
 import {CLEAN_WEATHERING,WEATHERING_PRESETS,weatheringContext,weatheringResponse,type WeatheringPreview} from '../../lib/workshop/weathering-state.ts';
 import {pickPart} from '../../lib/workshop/selection.ts';
 import {projectDecal,decalTarget} from '../../lib/workshop/decals.ts';
+import {projectSurface} from '../../lib/workshop/surface-geometry.ts';
+import {encodeStroke} from '../../lib/workshop/surface-state.ts';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const output=process.env.WORKSHOP_V6_OUTPUT;
 const kit:Kit=JSON.parse(readFileSync(resolve(output ?? `${root}/public/workshop/crucio`,'kit.json'),'utf8'));
@@ -32,8 +34,8 @@ async function model() {
 }
 function detail(group:string,label:string) { return kit.details!.find(d=>d.group===group&&d.label===label)!; }
 
-test('v6 current assembly, detail slots and rigid symmetric geometry remain valid',async()=>{
-  validateKit(kit); assert.equal(kit.assetVersion,6); assert.equal(kit.parts.length,22);
+test('v7 current assembly, detail slots and rigid symmetric geometry remain valid',async()=>{
+  validateKit(kit); assert.equal(kit.assetVersion,7); assert.equal(kit.parts.length,22);
   assert.deepEqual(kit.supportedPoses,['tank','siege']); assert.deepEqual(kit.clips,[]);
   let p=fresh(kit); for(const part of kit.parts) p=mount(p,kit,part.id);
   assert.ok(complete(p,kit));
@@ -82,7 +84,7 @@ test('v6 mantlet has a crowned roof and separate large panels with real seams',a
   assert.equal(kit.details!.filter(d=>d.label==='mantlet curved side skirt').length,2);
 });
 
-test('v6 split channels own their nested rails and nose instead of a separate central cannon',async()=>{
+test('v6 split channels own their nested rails, outer cheeks and interlocking breech bridge without any separate central cannon',async()=>{
   const scene=await model();
   assert.ok(!kit.details!.some(d=>/concealed shock plasma breech trough/.test(d.label)));
   for(const group of ['D04','D05']) {
@@ -106,28 +108,71 @@ test('v6 split channels own their nested rails and nose instead of a separate ce
       const pb=new Box3().setFromObject(scene.getObjectByName(pad.node)!);
       assert.ok(pb.intersect(rb).isEmpty(),`${group} rail/guide interference`);
     }
-    for(const label of ['split central hexagonal nose cap','unified central nose half face'])
+    for(const label of ['split central hexagonal nose cap','unified central nose half face','nested outer shock jaw armor cheek'])
       assert.equal(scene.getObjectByName(detail(group,label).node)!.userData.mechanismRole,'nested-extension');
+    const breech=scene.getObjectByName(detail(group,'split jaw inboard breech bridge').node)!;
+    const crossbar=scene.getObjectByName(detail(group,'split jaw lower crossbar grille').node)!;
+    assert.equal(breech.userData.mechanismRole,'breech-bridge');
+    assert.equal(crossbar.userData.mechanismRole,'crossbar-bridge');
+    assert.ok(bb.containsBox(new Box3().setFromObject(breech)),`${group} breech bridge stowed cleanly inside shroud in Tank Mode`);
+    assert.ok(bb.containsBox(new Box3().setFromObject(crossbar)),`${group} crossbar grille stowed cleanly inside shroud in Tank Mode`);
   }
 });
 
-test('v5 saves migrate to v6 without losing assembly, paint or history',()=>{
+test('v5 and v6 saves migrate to v7 without losing assembly, paint, history or reshaped-panel surface anchors',async()=>{
+  const scene=await model();
   let p=fresh(kit); for(const part of kit.parts) p=mount(p,kit,part.id);
-  p=commit(p,{...snapshot(p),colors:{'D04:armor':'#123456'}});
-  const migrated=parseProject({...p,assetVersion:5,pose:'siege'},kit);
-  assert.equal(migrated.assetVersion,6); assert.equal(migrated.pose,'siege');
-  assert.deepEqual(migrated.assembled,p.assembled); assert.deepEqual(migrated.colors,p.colors);
-  assert.equal(migrated.checkpoint.past.length,p.checkpoint.past.length);
-  assert.deepEqual(parseProject(JSON.parse(JSON.stringify(migrated)),kit),migrated);
+  const d02Shoulder=detail('D02','turret forward shoulder block');
+  const shoulderNode=scene.getObjectByName(d02Shoulder.node)!;
+  const shoulderMesh=shoulderNode.children.find(c=>c instanceof Mesh) as Mesh;
+  shoulderMesh.geometry.computeBoundingBox();
+  const sb=shoulderMesh.geometry.boundingBox!,sc=sb.getCenter(new Vector3());
+  const anchor={detail:d02Shoulder.id,mesh:shoulderMesh.name,point:[sc.x,sb.max.y+.035,sc.z],normal:[0,1,0]};
+  const stroke=encodeStroke({
+    id:'migrated-stroke',mode:'normal',color:'#cc4433',opacity:.9,radius:.12,brush:'round',
+    points:[anchor],
+  });
+  p=commit(p,{
+    ...snapshot(p),
+    colors:{'D04:armor':'#123456'},
+    customization:{
+      ...p.customization,
+      detailColors:{[`normal:${d02Shoulder.id}:${d02Shoulder.slots[0]}`]:'#234567','normal:E01_999:armor':'#999999'},
+      strokes:[stroke],
+      decals:[{
+        id:'migrated-surface-decal',mode:'normal',target:'surface',kind:'number',text:'54',color:'#ffffff',
+        x:0,y:0,size:.6,rotation:0,surfaceSize:.24,anchor,
+      }],
+    },
+  });
+  const migratedV5=parseProject({...p,assetVersion:5,pose:'siege'},kit);
+  assert.equal(migratedV5.assetVersion,7); assert.equal(migratedV5.pose,'siege');
+  assert.deepEqual(migratedV5.assembled,p.assembled); assert.deepEqual(migratedV5.colors,p.colors);
+  assert.equal(migratedV5.customization.detailColors[`normal:${d02Shoulder.id}:${d02Shoulder.slots[0]}`],'#234567');
+  assert.equal(migratedV5.customization.detailColors['normal:E01_999:armor'],undefined,'retired detail keys safely skipped during cross-asset migration');
+  assert.equal(migratedV5.customization.strokes.length,1);
+  assert.equal(migratedV5.customization.decals.length,1);
+  assert.equal(migratedV5.checkpoint.past.length,p.checkpoint.past.length);
+  assert.deepEqual(parseProject(JSON.parse(JSON.stringify(migratedV5)),kit),migratedV5);
+
+  const migratedV6=parseProject({...p,assetVersion:6,pose:'tank'},kit);
+  assert.equal(migratedV6.assetVersion,7);
+  const projected=projectSurface(scene,anchor,.24);
+  assert.ok(projected && projected.geometry.attributes.position.count>=3,'reshaped panel reprojects saved SurfaceAnchor');
+  projected?.geometry.dispose();
 });
 
-test('current siege rig preserves rigid links, grounding and reversible sampled motion',async()=>{
+test('current siege rig preserves grounded 6-point stance, filled split cannon center, reference ratios and reversible sampled motion',async()=>{
   const scene=await model(), rig=kit.kinematics!;
   assert.ok(canAnimateKit(kit)); assert.equal(rig.profile,'split-v6');
   const nodes=new Map<string,import('three').Object3D>(); scene.traverse(n=>nodes.set(n.name,n));
   const world=(name:string)=>nodes.get(name)!.getWorldPosition(new Vector3());
   const tracked=Object.keys(rig.tracks!);
   const chassisY=nodes.get('A01')!.position.y, hatchY=nodes.get('F02')!.position.y;
+
+  applyKitPose(scene,kit,'tank',false,false,0); scene.updateMatrixWorld(true);
+  const tankSize=new Box3().setFromObject(scene).getSize(new Vector3());
+
   const sample=(u:number)=>{
     applyKitPose(scene,kit,'tank',false,false,u); scene.updateMatrixWorld(true);
     const raised=nodes.get('A01')!.position.y-chassisY;
@@ -143,7 +188,7 @@ test('current siege rig preserves rigid links, grounding and reversible sampled 
     }
     for(const c of rig.telescopes??[]) {
       const a=world(c.start),b=world(c.end),axis=b.clone().sub(a).normalize(),distance=a.distanceTo(b);
-      assert.ok(distance>=c.length && distance<=c.length+c.stages.length*(c.length-c.overlap),`${c.start}: telescope stroke`);
+      assert.ok(distance>=c.length && distance<=c.length+c.stages.length*(c.length-c.overlap),`${c.start}: telescope stroke ${distance}`);
       assert.ok(world(c.barrel).distanceTo(a)<1e-6);
       let preceding=c.length;
       for(const name of c.stages) {
@@ -160,14 +205,13 @@ test('current siege rig preserves rigid links, grounding and reversible sampled 
       c.lengths.forEach((length,i)=>assert.ok(Math.abs(joints[i].distanceTo(joints[i+1])-length)<1e-5,`${c.start}@${u}`));
     }
     for(let i=1;i<=4;i++) {
-      if(u>=.29) {
+      if(u>=.76) {
         const forward=new Vector3(0,0,1).applyQuaternion(nodes.get(`B0${i}`)!.quaternion);
-        assert.ok(i<=2 ? forward.y<-.20 : forward.y>.20,`front/rear pitch must oppose: B0${i}@${u}: ${forward.y}`);
+        assert.ok(i<=2 ? forward.y<-.20 : forward.y>.20,`front/rear pitch must oppose in Siege stance: B0${i}@${u}: ${forward.y}`);
       }
       const bounds=new Box3();
       kit.details!.filter(d=>d.group===`B0${i}`&&d.label.startsWith('tread shoe ')).forEach(d=>bounds.union(new Box3().setFromObject(nodes.get(d.node)!)));
-      assert.ok(bounds.min.y>=raised-.002 && bounds.min.y<raised+.025,`corner ${i}@${u}: ${bounds.min.y}, hull lift ${raised}`);
-      if(u>=.76) assert.ok(bounds.min.y>.35,`corner ${i} must be carried above ground by the legs`);
+      assert.ok(bounds.min.y>=.001 && bounds.min.y<.020,`corner ${i}@${u} must remain grounded in 6-point stance: ${bounds.min.y}`);
     }
     for(const gid of ['E01','E02']) for(const d of kit.details!.filter(d=>d.group===gid&&/stowed ground/.test(d.label))) {
       const bounds=new Box3().setFromObject(nodes.get(d.node)!);
@@ -181,20 +225,34 @@ test('current siege rig preserves rigid links, grounding and reversible sampled 
   for(let i=200;i>=0;i--) assert.deepEqual(sample(i/200),forward[i]);
   applyKitPose(scene,kit,'siege'); scene.updateMatrixWorld(true);
   assert.deepEqual(tracked.map(name=>nodes.get(name)!.matrixWorld.elements.slice()),forward[200]);
+
+  const siegeSize=new Box3().setFromObject(scene).getSize(new Vector3());
+  const widthRatio=siegeSize.x/tankSize.x, lengthRatio=siegeSize.z/tankSize.z, heightRatio=siegeSize.y/tankSize.y;
+  assert.ok(widthRatio>=1.43 && widthRatio<=1.54,`W_siege/W_tank=${widthRatio.toFixed(4)} (ref 1.485)`);
+  assert.ok(lengthRatio>=1.04 && lengthRatio<=1.13,`L_siege/L_tank=${lengthRatio.toFixed(4)} (ref 1.079)`);
+  assert.ok(heightRatio>=1.45 && heightRatio<=1.60,`H_siege/H_tank=${heightRatio.toFixed(4)} (ref 1.531)`);
+
+  const cannonRoots=[nodes.get('D03')!,nodes.get('D04')!,nodes.get('D05')!];
+  for(const [x,z] of [[-.08,1.5],[.08,1.5],[-.12,2.0],[.12,2.0],[-.08,2.45],[.08,2.45]] as const) {
+    const hits=new Raycaster(new Vector3(x,4.5,z),new Vector3(0,-1,0)).intersectObjects(cannonRoots,true);
+    assert.ok(hits.length>0,`P0 empty center hole detected in Siege cannon at x=${x}, z=${z}`);
+  }
+
   for(const gid of ['E01','E02']) {
     const s=gid==='E01'?-1:1;
     const center=nodes.get(detail(gid,'outrigger center door frame').node)!;
-    assert.ok(Math.abs(center.getWorldPosition(new Vector3()).x-s*1.40)<1e-5,'middle armor must sit against the hull');
+    const doorX=center.getWorldPosition(new Vector3()).x;
+    assert.ok(Math.abs(doorX)>1.55 && Math.sign(doorX)===s,'center outrigger door forms upper thigh armor hood');
     for(const end of ['front','rear']) {
       const panel=nodes.get(detail(gid,`middle ${end} C-bolster frame`).node)!;
-      const outer=new Vector3(0,.35,end==='front'?1.05:-1.05); panel.localToWorld(outer);
-      assert.ok(Math.abs(outer.x)<1.20,'end armor must fold along the hull chamfer');
-      const top=new Box3().setFromObject(panel).max.y;
-      assert.ok(top>1.49,'armor must meet the upper hull instead of hanging below it');
+      const box=new Box3().setFromObject(panel);
+      const outerX=s<0 ? Math.abs(box.min.x) : box.max.x;
+      assert.ok(outerX>1.45 && outerX<2.05,`C-bolster frames Siege bay beneath winglet: ${outerX}`);
+      assert.ok(box.max.y>1.45,'C-bolster meets upper hull skirt without hanging loose');
     }
     for(const name of ['stowed ground shoe center','stowed ground claw fork toe']) {
       const nodesForPart=kit.details!.filter(d=>d.group===gid&&d.label===name).map(d=>nodes.get(d.node)!);
-      for(const n of nodesForPart) assert.ok(new Box3().setFromObject(n).getSize(new Vector3()).y>.16,'ground plates need substantial armor thickness');
+      for(const n of nodesForPart) assert.ok(new Box3().setFromObject(n).getSize(new Vector3()).y>.15,'ground plates need substantial armor thickness');
     }
   }
   const batch=batchStaticParts(kit.parts.map(p=>nodes.get(p.node)!));

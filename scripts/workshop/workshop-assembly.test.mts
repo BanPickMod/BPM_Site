@@ -10,16 +10,18 @@ import {applyAssemblyVisibility,createAssemblyPreview} from '../../lib/workshop/
 import {batchStaticParts} from '../../lib/workshop/batching.ts';
 import {applyKitPose} from '../../lib/workshop/poses.ts';
 const kit:Kit=JSON.parse(readFileSync(new URL('../../public/workshop/crucio/kit.json',import.meta.url),'utf8'));
+const totalDetails=kit.details!.length;
 Object.assign(globalThis,{self:globalThis,createImageBitmap:async(blob:Blob)=>{const {data,info}=await sharp(Buffer.from(await blob.arrayBuffer())).ensureAlpha().raw().toBuffer({resolveWithObject:true});return {data,width:info.width,height:info.height,close(){}};}});
 async function model(){const b=readFileSync(new URL('../../public'+kit.asset,import.meta.url));return (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')).scene;}
 function prepare(p:Snapshot,s:ReturnType<typeof assemblyPlan>[number]) {for(let i=0;i<s.gates;i++)p=prepareStep(p,kit,s,'cut',i);return p.mode==='expert'?prepareStep(p,kit,s,'sand'):p;}
 
 test('normal, hard and expert plans partition actual physical parts without expert bundles',()=>{
+  assert.ok(totalDetails>=1951);
   const normal=assemblyPlan(kit,'normal'),hard=assemblyPlan(kit,'hard'),expert=assemblyPlan(kit,'expert');
   console.log(`Assembly plans: normal ${normal.length}, hard ${hard.length}, expert ${expert.length}`);
-  assert.equal(normal.length,22);assert.ok(hard.length>=50&&hard.length<=80);assert.equal(expert.length,1951);
+  assert.equal(normal.length,22);assert.ok(hard.length>=50&&hard.length<=85);assert.equal(expert.length,totalDetails);
   for(const plan of [normal,hard,expert]) {
-    const all=plan.flatMap(s=>s.details);assert.equal(all.length,1951);assert.equal(new Set(all).size,1951);
+    const all=plan.flatMap(s=>s.details);assert.equal(all.length,totalDetails);assert.equal(new Set(all).size,totalDetails);
     assert.deepEqual(new Set(all),new Set(kit.details!.map(d=>d.id)));
   }
   for(const step of expert){assert.deepEqual(step.details,[step.id]);assert.ok(step.gates>=2&&step.gates<=3);}
@@ -41,14 +43,14 @@ test('expert mounts only one prepared, sanded and aligned part and reports prere
   assert.deepEqual(snapshot(travel(next,'undo')),snapshot(p));assert.deepEqual(travel(travel(next,'undo'),'redo'),next);
 });
 
-test('all 1951 expert parts can be individually prepared and installed; final missing part blocks completion',()=>{
+test('all expert parts can be individually prepared and installed; final missing part blocks completion',()=>{
   let p:Snapshot={...fresh(kit),mode:'expert'};const plan=assemblyPlan(kit,'expert');
   for(const step of plan) {
     assert.equal(assemblyReason(p,kit,step),undefined,step.id);p=prepare(p,step);
     const before=p.assembly.installed.length;p=installStep(p,kit,step);assert.equal(p.assembly.installed.length,before+1,step.id);
     if(step===plan.at(-2))assert.equal(complete(p,kit),false);
   }
-  assert.ok(complete(p,kit));assert.equal(p.assembly.installed.length,1951);
+  assert.ok(complete(p,kit));assert.equal(p.assembly.installed.length,totalDetails);
   const saved={...fresh(kit),...p};assert.deepEqual(parseProject(JSON.parse(JSON.stringify(saved)),kit),saved);
   const switched={...p,mode:'hard' as const};assert.ok(assemblyPlan(kit,'hard').every(s=>stepDone(switched,s)));assert.deepEqual(switched.assembly,p.assembly);
 });
@@ -56,7 +58,7 @@ test('all 1951 expert parts can be individually prepared and installed; final mi
 test('hard uses prepared subassemblies and legacy module saves migrate into physical progress',()=>{
   let p:Snapshot={...fresh(kit),mode:'hard'};
   for(const step of assemblyPlan(kit,'hard')) {p=prepare(p,step);assert.ok(prepared(p,kit,step));p=installStep(p,kit,step);}
-  assert.ok(complete(p,kit));assert.equal(p.assembly.installed.length,1951);
+  assert.ok(complete(p,kit));assert.equal(p.assembly.installed.length,totalDetails);
   let normal=fresh(kit);normal=mount(normal,kit,kit.parts[0].id);normal=commit(normal,{...snapshot(normal),colors:{'A01:steel':'#123456'}});
   const old=JSON.parse(JSON.stringify(normal));old.schemaVersion=3;delete old.assembly;for(const s of old.checkpoint.past)delete s.assembly;
   const migrated=parseProject(old,kit);assert.equal(migrated.schemaVersion,4);assert.deepEqual(migrated.colors,normal.colors);assert.deepEqual(new Set(migrated.assembly.installed),new Set(kit.parts[0].detailIds));

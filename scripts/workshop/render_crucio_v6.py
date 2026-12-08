@@ -8,10 +8,12 @@ from mathutils import Vector
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--source', required=True)
+parser.add_argument('--kit', help='Assembly metadata for --progress; defaults to kit.json beside --source.')
 parser.add_argument('--out', required=True)
 parser.add_argument('--views', default='quarter,front,top,left,gun,split')
 parser.add_argument('--finish', choices=['normal','expert'], default='normal')
 parser.add_argument('--progress', type=float, default=0)
+parser.add_argument('--match-reference', action='store_true', help='Use the same directions and object-relative orthographic framing as the RTS Museum reference renders.')
 args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:])
 out = Path(args.out).resolve()
 out.mkdir(parents=True, exist_ok=True)
@@ -19,7 +21,8 @@ bpy.ops.wm.open_mainfile(filepath=str(Path(args.source).resolve()))
 if args.progress:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from crucio_v6_motion import apply_motion
-    kit=json.loads(Path(args.source).resolve().with_name('kit.json').read_text(encoding='utf-8'))
+    kit_path=Path(args.kit).resolve() if args.kit else Path(args.source).resolve().with_name('kit.json')
+    kit=json.loads(kit_path.read_text(encoding='utf-8'))
     apply_motion(kit,args.progress)
 if args.finish=='expert':
     for material in bpy.data.materials:
@@ -63,13 +66,38 @@ views = {
     'left': ((-12,0,1.4),(0,0,1.4),7.0),
     'gun': ((-4,-7,5),(0,-1.4,2.1),3.2),
     'split': ((-4,-7,5),(0,-1.6,2.1),3.8),
+    'rear': ((0,12,1.4),(0,0,1.4),5.4),
+    'right': ((12,0,1.4),(0,0,1.4),7.0),
+    'front-quarter': ((7,-9,7),(0,0,1.2),7.2),
+    'rear-quarter': ((-7,9,5),(0,0,1.2),7.2),
 }
+if args.match_reference:
+    # The source M3 and fan GLB have different absolute units. Match view
+    # direction and framing by each posed model's own world-space bounds.
+    meshes=[o for o in scene.objects if o.type=='MESH' and not o.hide_render]
+    points=[o.matrix_world @ Vector(corner) for o in meshes for corner in o.bound_box]
+    lo=Vector(tuple(min(p[i] for p in points) for i in range(3)))
+    hi=Vector(tuple(max(p[i] for p in points) for i in range(3)))
+    center=(lo+hi)/2
+    size=hi-lo
+    (out/'measurements.json').write_text(json.dumps({'progress':args.progress,'min':list(lo),'max':list(hi),'size':list(size),'views':args.views.split(',')},indent=2),encoding='utf-8')
+    directions={'front':(0,-10,0),'rear':(0,10,0),'left':(-10,0,0),'right':(10,0,0),'top':(0,-.001,10),'front-quarter':(7,-9,7),'rear-quarter':(-7,9,5)}
+    unknown=set(args.views.split(','))-directions.keys()
+    if unknown:
+        parser.error('--match-reference supports: '+', '.join(directions)+'; unsupported: '+', '.join(sorted(unknown)))
 for name in args.views.split(','):
     location, target, scale = views[name]
+    if args.match_reference:
+        camera.location=center+Vector(directions[name])
+        target=center
+        scale=max(size)*1.38
+    else:
+        camera.location=location
     if args.progress and name in ('front','top','left'):
         # Keep the extended muzzle and outboard feet inside the orthographic frame.
-        target=(0,-.35,1.9)
-        scale=8.4
+        if not args.match_reference:
+            target=(0,-.35,1.9)
+            scale=8.4
     if name == 'split':
         # Section study only: arbitrary separation exposes the authored channel.
         # This is not a siege endpoint or a validated continuous motion path.
@@ -82,7 +110,6 @@ for name in args.views.split(','):
         for obj in scene.objects:
             if obj.type == 'MESH' and not any(p.name in ('D03','D04','D05') for p in [obj.parent, obj.parent.parent if obj.parent else None] if p):
                 obj.hide_render = True
-    camera.location = location
     camera.rotation_euler = (Vector(target)-camera.location).to_track_quat('-Z','Y').to_euler()
     camera.data.ortho_scale = scale
     scene.render.filepath = str(out / f'{name}.png')

@@ -8,7 +8,7 @@ import { canAnimateKit, mechanismForKit } from "@/lib/workshop/motion";
 import type { SceneApi, SceneView } from "./scene";
 import {modeColors,paintSelection,previewWeathering,emptyCustomization} from '@/lib/workshop/customization';
 import {weatheringContext,type WeatheringPreview} from '@/lib/workshop/weathering-state';
-import {CustomizationPanel} from './CustomizationPanel';
+import {CustomizationPanel,type Trial} from './CustomizationPanel';
 import {WeatheringPanel} from './WeatheringPanel';
 import {AssemblyPanel} from './AssemblyPanel';
 import {sound,SOUND_STORAGE} from '@/lib/workshop/sound';
@@ -21,7 +21,7 @@ import {clock} from '@/lib/workshop/record';
 import {SurfaceTools,type Layers,type Coat} from './SurfaceTools';
 import {BuildSheet} from './BuildSheet';
 import {HelpPanel} from './HelpPanel';
-import {actionFor,defaultBindings,parseBindings,keyLabel,KEY_STORAGE,type Bindings} from '@/lib/workshop/keys';
+import {actionFor,defaultBindings,moveVector,parseBindings,keyLabel,KEY_STORAGE,type Action,type Bindings} from '@/lib/workshop/keys';
 import {DEFAULT_SURFACE,type SurfaceOptions,type SurfaceAction} from '@/lib/workshop/surface-state';
 import {applySurfaceAction} from '@/lib/workshop/surface-actions';
 import styles from "./workshop.module.css";
@@ -66,6 +66,8 @@ export function Workbench({ lang }: { lang: Lang }) {
   const [customPalette, setCustomPalette] = useState<string[]>([]);
   const [finishDraft, setFinishDraft] = useState<SurfaceFinish>({...PAINTED_FINISH});
   const [weatheringPreview,setWeatheringPreview]=useState<WeatheringPreview>();
+  // An unapplied choice shown on the model; never saved or added to history.
+  const [trial,setTrial]=useState<Trial>(),[live,setLive]=useState(true);
   const [surface,setSurface]=useState<SurfaceOptions>(DEFAULT_SURFACE),[surfaceDecal,setSurfaceDecal]=useState('');
   const [recent,setRecent]=useState<string[]>([]),[layers,setLayers]=useState<Layers>({strokes:true,decals:true,weathering:true}),[compare,setCompare]=useState(false);
   const [sheetOpen,setSheetOpen]=useState(true);
@@ -118,7 +120,7 @@ export function Workbench({ lang }: { lang: Lang }) {
     const key=slot==='all'||slots.includes(slot)?slot:slots[0]??'all';setSlot(key);
     setFinishDraft(finishFor(projectRef.current?.mode??'normal',id,key));
   }
-  function put(p: Project) { const old = projectRef.current; if (old && (old.pose !== p.pose || old.mode !== p.mode || old.assembled.length !== p.assembled.length)) setDrive(false); if (old && (old.mode !== p.mode || old.assembled.length !== p.assembled.length)) setTurret(0); else if (old && old.pose !== p.pose) setTurret(v => clampTurret(v, p.pose)); if (old && old.mode === p.mode && (p.assembled.length > old.assembled.length || p.assembly.installed.length > old.assembly.installed.length)) sound.snap(); projectRef.current = p; setProject(p); if (kitRef.current) record.observe(p, complete(p, kitRef.current));setWeatheringPreview(undefined); setReviewProgress(undefined); setTrackDistance(0); setCompression(0); }
+  function put(p: Project) { setTrial(undefined); const old = projectRef.current; if (old && (old.pose !== p.pose || old.mode !== p.mode || old.assembled.length !== p.assembled.length)) setDrive(false); if (old && (old.mode !== p.mode || old.assembled.length !== p.assembled.length)) setTurret(0); else if (old && old.pose !== p.pose) setTurret(v => clampTurret(v, p.pose)); if (old && old.mode === p.mode && (p.assembled.length > old.assembled.length || p.assembly.installed.length > old.assembly.installed.length)) sound.snap(); projectRef.current = p; setProject(p); if (kitRef.current) record.observe(p, complete(p, kitRef.current));setWeatheringPreview(undefined); setReviewProgress(undefined); setTrackDistance(0); setCompression(0); }
   function assemble(id: string) {
     const k = kitRef.current, p = projectRef.current;
     if (!k || !p || busyRef.current) return;
@@ -240,13 +242,25 @@ export function Workbench({ lang }: { lang: Lang }) {
   const surfaceRef=useRef(directPaint);
   const mountRef = useRef(assemble), pickRef = useRef(pick), settleRef = useRef(settle);
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  // Held movement keys, by physical key so Shift or an input method cannot leave one stuck.
+  const heldRef = useRef(new Map<string, Action>());
   useEffect(() => {
     mountRef.current = assemble; pickRef.current = pick; settleRef.current = settle;
     surfaceRef.current=directPaint;
     keyRef.current = e => {
       const p = projectRef.current;
-      if (!p || busyRef.current || (e.target instanceof Element && e.target.closest('input:not([type=range]),select,textarea'))) return;
+      if (!p || (e.target instanceof Element && e.target.closest('input:not([type=range]),select,textarea'))) return;
       const key = e.key.toLowerCase();
+      // A Korean input method reports Hangul in e.key, so fall back to the physical key.
+      const action = actionFor(keys, /^Key[A-Z]$/.test(e.code) && !/^[a-z]$/.test(key) ? e.code.slice(3) : key);
+      // Moving the view also works during a transform and in the exhibition.
+      if ((action === 'moveForward' || action === 'moveLeft' || action === 'moveBack' || action === 'moveRight')
+        && !e.ctrlKey && !e.metaKey && !e.altKey && !help && !(e.target instanceof Element && e.target.closest('dialog'))) {
+        e.preventDefault(); heldRef.current.set(e.code, action);
+        api.current?.move(...moveVector(heldRef.current.values()));
+        return;
+      }
+      if (busyRef.current) return;
       if (show) { if (key === 'escape') setShow(undefined); return; }
       if (e.ctrlKey || e.metaKey) {
         const direction = key === 'y' || key === 'z' && e.shiftKey ? 'redo' : key === 'z' ? 'undo' : undefined;
@@ -254,8 +268,6 @@ export function Workbench({ lang }: { lang: Lang }) {
         return;
       }
       if (e.altKey || help || (e.target instanceof Element && e.target.closest('dialog'))) return;
-      // A Korean input method reports Hangul in e.key, so fall back to the physical key.
-      const action = actionFor(keys, /^Key[A-Z]$/.test(e.code) && !/^[a-z]$/.test(key) ? e.code.slice(3) : key);
       if (!action) return;
       if (action === 'help') return setHelp(true);
       if (action === 'xray') return setXray(v => !v);
@@ -277,8 +289,12 @@ export function Workbench({ lang }: { lang: Lang }) {
   useEffect(() => {
     const keys = (e: KeyboardEvent) => keyRef.current(e);
     const changed = () => setFullscreen(document.fullscreenElement === root.current);
+    const release = (e: KeyboardEvent) => { if (heldRef.current.delete(e.code)) api.current?.move(...moveVector(heldRef.current.values())); };
+    // A key released while the window is away never reports keyup.
+    const stop = () => { heldRef.current.clear(); api.current?.move(0, 0); };
     window.addEventListener('keydown', keys); document.addEventListener('fullscreenchange', changed);
-    return () => { window.removeEventListener('keydown', keys); document.removeEventListener('fullscreenchange', changed); };
+    window.addEventListener('keyup', release); window.addEventListener('blur', stop);
+    return () => { window.removeEventListener('keydown', keys); document.removeEventListener('fullscreenchange', changed); window.removeEventListener('keyup', release); window.removeEventListener('blur', stop); };
   }, []);
   useEffect(() => {
     let cancelled = false;
@@ -324,19 +340,23 @@ export function Workbench({ lang }: { lang: Lang }) {
     return () => { cancelled = true; api.current?.dispose(); api.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kit, retry]);
+  // A preview lasts while its tab and, for paint and finish, its target stay the same.
+  const targetKey = `${tab}:${weatheringContext(project?.mode ?? 'normal', selected, selectedDetail, scope, slot, symmetric)}`, formKey = `${tab}:${project?.mode}`;
+  const trialKey = (kind: Trial['kind']) => kind === 'paint' || kind === 'finish' ? targetKey : formKey;
   const activeStep = !kit || !project ? '' : project.mode !== 'normal' ? assemblyStep : kit.parts.some(p => p.id === selected && available(project, p)) ? selected : '';
   useEffect(() => {
     if (!project) return;
-    const rendered=kit?previewWeathering(project,kit,weatheringPreview,weatheringContext(project.mode,selected,selectedDetail,scope,slot,symmetric)):project;
+    const tried=trial&&live&&!show&&!busy&&trial.key===(trial.kind==='paint'||trial.kind==='finish'?targetKey:formKey)&&(project.mode==='normal'||tab==='finish'||surface.tool==='orbit')?{...project,...trial.change(project)}:project;
+    const rendered=kit?previewWeathering(tried,kit,weatheringPreview,weatheringContext(project.mode,selected,selectedDetail,scope,slot,symmetric)):tried;
     // Compare and layer visibility change the picture only; the saved project stays as it is.
     const c=rendered.customization;
     const seen=compare?{...rendered,colors:{},expertColors:{},finishes:{},customization:emptyCustomization()}
       :layers.strokes&&layers.decals&&layers.weathering?rendered:{...rendered,customization:{...c,strokes:layers.strokes?c.strokes:[],decals:layers.decals?c.decals:[],weathering:layers.weathering?c.weathering:{}}};
-    const tool=busy||show||exploded||drive||project.mode==='normal'||!['paint','decal'].includes(tab)?'orbit':surface.tool;
+    const tool=busy||show||exploded||drive||(project.mode==='normal'&&!['decal','attachment'].includes(surface.tool))||!['paint','decal'].includes(tab)?'orbit':surface.tool;
     // Painting and decals are placed with the gun to the front.
     currentView.current = { turret:tool==='orbit'?turret:0, surface:{...surface,tool,color,symmetric}, xray:xray&&!show, drive:drive&&!reduced&&!busy, lang, project:seen, selected, selectedDetail:scope==='detail'&&!show?selectedDetail:undefined, assemblyStep:show?'':activeStep,placement,hint,rotating:rotating&&project.mode!=='normal'&&!show, show, exploded, reduced, quality, speed, cutaway, hatchesOpen, reviewProgress, trackDistance, compression };
     api.current?.update(currentView.current);
-  }, [project, kit, weatheringPreview, symmetric, selected, selectedDetail, scope, slot, activeStep,placement,hint,rotating,show, exploded, reduced, quality, speed, cutaway, hatchesOpen, reviewProgress, trackDistance, compression,surface,color,tab,busy,compare,layers,xray,lang,drive,turret]);
+  }, [project, kit, weatheringPreview, symmetric, selected, selectedDetail, scope, slot, activeStep,placement,hint,rotating,show, exploded, reduced, quality, speed, cutaway, hatchesOpen, reviewProgress, trackDistance, compression,surface,color,tab,busy,compare,layers,xray,lang,drive,turret,trial,live,targetKey,formKey]);
   useEffect(() => {
     if (!project || !storageEnabled) return;
     let cancelled = false;
@@ -374,6 +394,23 @@ export function Workbench({ lang }: { lang: Lang }) {
     setCancelling(true); setPaused(false);
     api.current?.cancel(() => { busyRef.current = false; setBusy(false); setCancelling(false); });
   }
+  function tryOut(kind: Trial['kind'], change?: Trial['change']) {
+    setTrial(change && { kind, key: trialKey(kind), change });
+    // The decal tab shares its drag with the paint tools, so previews put the tool down.
+    if (change && (kind === 'theme' || kind === 'decal')) setSurface(v => v.tool === 'orbit' ? v : { ...v, tool: 'orbit' });
+  }
+  function pickColor(next: string) {
+    setColor(next);
+    if (kit) tryOut('paint', p => paintSelection(p, kit, selected, selectedDetail, scope, symmetric, slot, next));
+  }
+  function editFinish(next: SurfaceFinish) {
+    setFinishDraft(next);
+    if (kit) tryOut('finish', p => paintSelection(p, kit, selected, selectedDetail, scope, symmetric, slot, undefined, next));
+  }
+  const trialControls = (...kinds: Trial['kind'][]) => <>
+    <label className={styles.check}><input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)} />{t("실시간 미리보기 · 끄면 적용 전과 비교", "Live preview · turn off to compare before applying")}</label>
+    {live && trial && kinds.includes(trial.kind) && trial.key === trialKey(trial.kind) && <p role="status" className={styles.note}>{t("미리보기 중입니다. 적용을 눌러야 저장됩니다.", "Previewing. Press Apply to save.")}</p>}
+  </>;
   function paint() {
     if (!project || !kit || busy) return;
     put(commit(project,paintSelection(project,kit,selected,selectedDetail,scope,symmetric,slot,color)));
@@ -488,13 +525,13 @@ export function Workbench({ lang }: { lang: Lang }) {
         </div>
       </div>
       <aside className={styles.tools} hidden={!panelOpen}>
-        <div className={styles.tabs} role="group" aria-label={t("꾸미기 메뉴", "Customize menu")}>{tabs.map(([id, label]) => <button key={id} aria-pressed={tab === id} onClick={() => {setWeatheringPreview(undefined);setTab(id);}}>{label}</button>)}</div>
+        <div className={styles.tabs} role="group" aria-label={t("꾸미기 메뉴", "Customize menu")}>{tabs.map(([id, label]) => <button key={id} aria-pressed={tab === id} onClick={() => {setWeatheringPreview(undefined);setTrial(undefined);setTab(id);}}>{label}</button>)}</div>
         {project&&project.mode!=='normal'&&['paint','decal'].includes(tab)&&<SurfaceTools options={surface} onOptions={setSurface} color={color} onColor={setColor} project={project} disabled={disabled||!ready||exploded||!!show} lang={lang} selected={surfaceDecal} onDecal={decal=>directPaint({type:'decal',decal})} recent={recent} keys={keys} layers={layers} onLayers={setLayers} onCompare={setCompare} onSurfacer={surfacer} onCoat={coat} onWeathering={()=>setTab('finish')} onUndoStroke={id=>directPaint({type:'erase',stroke:id})} onPeel={()=>directPaint({type:'peel'})}/>}
         <div hidden={tab !== "paint"}>
         <fieldset disabled={disabled}><legend>{t("색상과 적용 영역", "Color and target")}</legend>
-          <div className={styles.colorRow}><input type="color" value={color} onChange={e => setColor(e.target.value)} aria-label={t("색상 피커", "Color picker")} /><HexInput key={color} color={color} onColor={setColor} /></div>
-          {[["RGB", rgb], ["HSV", hsvValues]].map(([label, values]) => <div key={label as string} className={styles.channels}><span>{label as string}</span>{(values as number[]).map((n, i) => <input key={i} type="number" aria-label={`${label} ${String(label)[i]}`} min={0} max={label === "RGB" ? 255 : i === 0 ? 359 : 100} value={n} onChange={e => { const value = Number(e.target.value), max = label === "RGB" ? 255 : i === 0 ? 359 : 100; if (!Number.isFinite(value)) return; const updated = [...values as number[]]; updated[i] = Math.max(0, Math.min(max, value)); setColor(label === "RGB" ? toHex(updated) : fromHsv(updated)); }} />)}</div>)}
-          <div className={styles.swatches}>{[...palettes, ...customPalette].map((c, i) => <button key={i} title={c} aria-label={c} aria-pressed={color === c} style={{ background: c }} onClick={() => setColor(c)} />)}</div>
+          <div className={styles.colorRow}><input type="color" value={color} onChange={e => pickColor(e.target.value)} aria-label={t("색상 피커", "Color picker")} /><HexInput key={color} color={color} onColor={pickColor} /></div>
+          {[["RGB", rgb], ["HSV", hsvValues]].map(([label, values]) => <div key={label as string} className={styles.channels}><span>{label as string}</span>{(values as number[]).map((n, i) => <input key={i} type="number" aria-label={`${label} ${String(label)[i]}`} min={0} max={label === "RGB" ? 255 : i === 0 ? 359 : 100} value={n} onChange={e => { const value = Number(e.target.value), max = label === "RGB" ? 255 : i === 0 ? 359 : 100; if (!Number.isFinite(value)) return; const updated = [...values as number[]]; updated[i] = Math.max(0, Math.min(max, value)); pickColor(label === "RGB" ? toHex(updated) : fromHsv(updated)); }} />)}</div>)}
+          <div className={styles.swatches}>{[...palettes, ...customPalette].map((c, i) => <button key={i} title={c} aria-label={c} aria-pressed={color === c} style={{ background: c }} onClick={() => pickColor(c)} />)}</div>
           <button onClick={() => { const list = [...new Set([color, ...customPalette])].slice(0, 12); setCustomPalette(list); try { localStorage.setItem("bpm.workshop.palette", JSON.stringify(list)); } catch { setError(t("팔레트 저장 실패. 프로젝트는 JSON으로 내보낼 수 있습니다.", "Palette storage failed. Export your project as JSON.")); } }}>{t("팔레트에 저장", "Save to palette")}</button>
         </fieldset>
         </div>
@@ -503,26 +540,27 @@ export function Workbench({ lang }: { lang: Lang }) {
           {scope==='detail'&&<><label>{t('세부 부품 검색','Find detail part')}<input value={detailSearch} onChange={e=>setDetailSearch(e.target.value)} placeholder={t('부품 번호 또는 이름','Part ID or name')}/></label><label>{t('세부 부품','Detail part')}<select value={selectedDetail} onChange={e=>selectDetail(e.target.value)}>{kit?.details?.filter(d=>d.group===selected&&(d.id===selectedDetail||`${d.id} ${d.label}`.toLowerCase().includes(detailSearch.toLowerCase()))).map(d=><option key={d.id} value={d.id}>{d.id} · {d.label}</option>)}</select></label><p className={styles.note}>{t('선택 부품에 테두리가 표시됩니다. 세부 도색은 부품군 배색보다 우선하며, 초기화하면 부품군 색상으로 돌아갑니다.','The selected part is outlined. Detail paint overrides module colors; resetting it restores module paint.')}</p></>}
           <label>{t("재질 슬롯", "Material slot")}<select value={slot} onChange={e => {setSlot(e.target.value); setFinishDraft(finishFor(project?.mode ?? "normal",scope==='detail'?selectedDetail:selected,e.target.value));}}><option value="all">{t("모든 슬롯", "All slots")}</option>{Object.entries(slotNames).filter(([key])=>(scope==='detail'?kit?.details?.find(d=>d.id===selectedDetail)?.slots:part?.slots)?.includes(key)).map(([key, names]) => <option key={key} value={key}>{names[lang === "ko" ? 0 : 1]}</option>)}</select></label>
           <label className={styles.check}><input type="checkbox" checked={symmetric} onChange={e => setSymmetric(e.target.checked)} />{t("좌우 대칭 도색", "Paint symmetric pair")}</label>
-          {tab === "paint" && <><button className={styles.primary} onClick={paint}>{t("색상 적용", "Apply paint")}</button><button disabled={!part} onClick={() => {if(!project)return;const key=slot==='all'?'armor':slot; const value = (scope==='detail'?project.customization.detailColors[`${project.mode}:${selectedDetail}:${key}`]:undefined)??modeColors(project)[`${selected}:${key}`]; if (value) setColor(value); }}>{t("선택 부품 색상 복사", "Copy applied color")}</button></>}
+          {tab === "paint" && <>{trialControls('paint')}<button className={styles.primary} onClick={paint}>{t("색상 적용", "Apply paint")}</button><button disabled={!part} onClick={() => {if(!project)return;const key=slot==='all'?'armor':slot; const value = (scope==='detail'?project.customization.detailColors[`${project.mode}:${selectedDetail}:${key}`]:undefined)??modeColors(project)[`${selected}:${key}`]; if (value) setColor(value); }}>{t("선택 부품 색상 복사", "Copy applied color")}</button></>}
         </fieldset>
         <div hidden={tab !== "finish"}>
         <fieldset disabled={disabled}><legend>{t("표면 마감", "Surface finish")}</legend>
-          <div className={styles.buttons}><button onClick={()=>setFinishDraft({...PLASTIC_FINISH})}>{t("플라스틱", "Plastic")}</button><button onClick={()=>setFinishDraft({...PAINTED_FINISH})}>{t("도장", "Painted")}</button><button onClick={()=>setFinishDraft({...finishDraft,clear:false,roughness:.9,metalness:.05})}>{t("무광", "Matte")}</button><button onClick={()=>setFinishDraft({...finishDraft,clear:false,roughness:.55})}>{t("반광", "Satin")}</button><button onClick={()=>setFinishDraft({...finishDraft,clear:false,roughness:.15})}>{t("유광", "Gloss")}</button><button onClick={()=>setFinishDraft({...PAINTED_FINISH,roughness:.35,metalness:.85})}>{t("금속", "Metal")}</button><button onClick={()=>setFinishDraft({...finishDraft,clear:true,roughness:.06,metalness:0,texture:false})}>{t("클리어 부품", "Clear part")}</button></div>
-          <label className={styles.check}><input type="checkbox" checked={!!finishDraft.clear} onChange={e=>setFinishDraft({...finishDraft,clear:e.target.checked})}/>{t("투명(클리어) 플라스틱", "Clear plastic")}</label>
-          <label>{t("발광 (현재 색으로 빛남)", "Glow (in the current colour)")} · {finishDraft.emissive===undefined?t("원본", "Factory"):finishDraft.emissive.toFixed(1)}<input type="range" min="0" max="3" step="0.1" value={finishDraft.emissive??0} onChange={e=>setFinishDraft({...finishDraft,emissive:Number(e.target.value)})}/></label>
-          {([['roughness',t("거칠기", "Roughness")],['metalness',t("금속성", "Metalness")],['normal',t("미세 요철", "Micro relief")]] as const).map(([key,label])=><label key={key}>{label} · {Math.round(finishDraft[key]*100)}%<input type="range" min="0" max="1" step="0.01" value={finishDraft[key]} onChange={e=>setFinishDraft({...finishDraft,[key]:Number(e.target.value)})}/></label>)}
-          {([['texture',t("표면 질감 맵", "Surface texture maps")],['weathering',t("모서리 마모·명암", "Edge wear & shading")],['decals',t("기본 식별·경고 표시", "Factory identification & warnings")]] as const).map(([key,label])=><label className={styles.check} key={key}><input type="checkbox" checked={finishDraft[key]} onChange={e=>setFinishDraft({...finishDraft,[key]:e.target.checked})}/>{label}</label>)}
+          <div className={styles.buttons}><button onClick={()=>editFinish({...PLASTIC_FINISH})}>{t("플라스틱", "Plastic")}</button><button onClick={()=>editFinish({...PAINTED_FINISH})}>{t("도장", "Painted")}</button><button onClick={()=>editFinish({...finishDraft,clear:false,roughness:.9,metalness:.05})}>{t("무광", "Matte")}</button><button onClick={()=>editFinish({...finishDraft,clear:false,roughness:.55})}>{t("반광", "Satin")}</button><button onClick={()=>editFinish({...finishDraft,clear:false,roughness:.15})}>{t("유광", "Gloss")}</button><button onClick={()=>editFinish({...PAINTED_FINISH,roughness:.35,metalness:.85})}>{t("금속", "Metal")}</button><button onClick={()=>editFinish({...finishDraft,clear:true,roughness:.06,metalness:0,texture:false})}>{t("클리어 부품", "Clear part")}</button></div>
+          <label className={styles.check}><input type="checkbox" checked={!!finishDraft.clear} onChange={e=>editFinish({...finishDraft,clear:e.target.checked})}/>{t("투명(클리어) 플라스틱", "Clear plastic")}</label>
+          <label>{t("발광 (현재 색으로 빛남)", "Glow (in the current colour)")} · {finishDraft.emissive===undefined?t("원본", "Factory"):finishDraft.emissive.toFixed(1)}<input type="range" min="0" max="3" step="0.1" value={finishDraft.emissive??0} onChange={e=>editFinish({...finishDraft,emissive:Number(e.target.value)})}/></label>
+          {([['roughness',t("거칠기", "Roughness")],['metalness',t("금속성", "Metalness")],['normal',t("미세 요철", "Micro relief")]] as const).map(([key,label])=><label key={key}>{label} · {Math.round(finishDraft[key]*100)}%<input type="range" min="0" max="1" step="0.01" value={finishDraft[key]} onChange={e=>editFinish({...finishDraft,[key]:Number(e.target.value)})}/></label>)}
+          {([['texture',t("표면 질감 맵", "Surface texture maps")],['weathering',t("모서리 마모·명암", "Edge wear & shading")],['decals',t("기본 식별·경고 표시", "Factory identification & warnings")]] as const).map(([key,label])=><label className={styles.check} key={key}><input type="checkbox" checked={finishDraft[key]} onChange={e=>editFinish({...finishDraft,[key]:e.target.checked})}/>{label}</label>)}
+          {trialControls('finish')}
           <button className={styles.primary} onClick={()=>applyFinish()}>{t("마감 적용", "Apply finish")}</button><button onClick={()=>applyFinish(true)}>{t("범위 내 도색·마감 초기화", "Reset target paint & finish")}</button>
           <p className={styles.note}>{t('‘어디에 칠할까’의 범위·재질 슬롯·대칭 설정을 사용합니다. 기본 표시는 식별·경고 슬롯에서 조절하고, 추가 문양은 문양·데칼에서 관리하세요.','Uses the target, material slot and symmetry settings above. Adjust factory markings in their material slots; manage added artwork in Markings & decals.')}</p>
         </fieldset>
         {kit&&project&&<WeatheringPanel project={project} kit={kit} selected={selected} detail={selectedDetail} scope={scope} slot={slot} symmetric={symmetric} disabled={disabled||!ready} lang={lang} onChange={p=>put(commit(project,p))} onPreview={setWeatheringPreview} previewActive={weatheringPreview?.context===weatheringContext(project.mode,selected,selectedDetail,scope,slot,symmetric)}/>}
         </div>
         <div hidden={tab !== "decal"}>
-        {kit&&project&&<CustomizationPanel key={project.mode} kit={kit} project={project} disabled={disabled||!ready} lang={lang} onChange={p=>put(commit(project,p))} captureColors={()=>api.current?.capturePaint()??{...modeColors(project)}}/>}
+        {kit&&project&&<CustomizationPanel key={project.mode} kit={kit} project={project} disabled={disabled||!ready} lang={lang} onChange={p=>put(commit(project,p))} onPreview={tryOut} previewControls={trialControls} captureColors={()=>api.current?.capturePaint(project)??{...modeColors(project)}} placing={surface.tool==='decal'} onPlace3D={draft=>{setTrial(undefined);setColor(draft.color);setSurface(v=>({...v,tool:v.tool==='decal'?'orbit':'decal',kind:draft.kind,text:draft.text,image:draft.image,decalSize:Math.min(1,Math.max(.04,draft.size*.3)),rotation:draft.rotation}));}} placingAttachment={surface.tool==='attachment'?surface.attachmentId:''} onPlaceAttachment={id=>{setTrial(undefined);setSurface(v=>({...v,tool:v.tool==='attachment'&&v.attachmentId===id?'orbit':'attachment',attachmentId:id}));}}/>}
         </div>
         <div hidden={tab !== "view"}>
         <h3>{t("시점·접근성", "View & accessibility")}</h3><div className={styles.buttons}><button onClick={() => api.current?.view(false)}>{t("기본 시점", "Home view")}</button><button onClick={() => api.current?.view(true)}>{t("상부", "Top")}</button></div>
-        <p className={styles.note}>{t("빈 곳 끌기: 회전 · 오른쪽 버튼 끌기: 화면 이동 · 휠: 커서 위치로 확대 · Ctrl+Z/Y: 되돌리기·다시 실행. 하드·전문가: X/Y/Z 90° 회전, R 회전 고리.", "Drag empty space: orbit · Right-drag: pan · Wheel: zoom to cursor · Ctrl+Z/Y: undo/redo. Hard/expert: X/Y/Z turn 90°, R rings.")}</p><button aria-haspopup="dialog" onClick={() => setHelp(true)}>{t("도움말·단축키 바꾸기", "Help and key bindings")}</button>
+        <p className={styles.note}>{t("W/A/S/D: 시점 이동 · 빈 곳 끌기: 회전 · 오른쪽 버튼 끌기: 화면 이동 · 휠: 커서 위치로 확대 · Ctrl+Z/Y: 되돌리기·다시 실행. 하드·전문가: X/Y/Z 90° 회전, R 회전 고리.", "W/A/S/D: move the view · Drag empty space: orbit · Right-drag: pan · Wheel: zoom to cursor · Ctrl+Z/Y: undo/redo. Hard/expert: X/Y/Z turn 90°, R rings.")}</p><button aria-haspopup="dialog" onClick={() => setHelp(true)}>{t("도움말·단축키 바꾸기", "Help and key bindings")}</button>
         {!!kit?.kinematics?.belts.length && <fieldset disabled={disabled || !ready || !project || !complete(project, kit) || exploded}>
           <legend>{t("기구 검토", "Mechanism review")}</legend>
           <label>{t("궤도 이동", "Belt travel")}<input type="range" min="0" max="5" step="0.01" value={trackDistance} onChange={e => setTrackDistance(Number(e.target.value))} /></label>

@@ -1,15 +1,16 @@
 import type {FinishMode,Kit} from './project.ts';
 import type {Decal,DecalKind} from './customization.ts';
+import type {AttachmentId,AttachmentPlacement} from './attachment-catalog.ts';
 export type SurfaceAnchor={detail:string;mesh:string;point:number[];normal:number[]};
 export type PaintPatch={detail:string;mesh:string;data:string};
 /** A straight strip of masking tape laid on one detail part. */
 export type TapePiece={id:string;anchor:SurfaceAnchor;width:number;length:number;rotation:number};
 export type PaintStroke={id:string;mode:FinishMode;color:string;opacity:number;radius:number;brush:'round'|'soft';patches:PaintPatch[];masks?:TapePiece[]};
 export type LiveStroke=Omit<PaintStroke,'patches'>&{points:SurfaceAnchor[]};
-export type SurfaceTool='orbit'|'brush'|'fill'|'erase'|'decal'|'pick'|'mask';
-export type SurfaceOptions={tool:SurfaceTool;radius:number;opacity:number;brush:'round'|'soft';kind:DecalKind;text:string;decalSize:number;rotation:number;maskShape:'part'|'strip';tapeWidth:number;tapeLength:number;tapeAngle:number};
-export const DEFAULT_SURFACE:SurfaceOptions={tool:'orbit',radius:.06,opacity:.85,brush:'round',kind:'shield',text:'54',decalSize:.30,rotation:0,maskShape:'part',tapeWidth:.08,tapeLength:.4,tapeAngle:0};
-export type SurfaceAction={type:'stroke';stroke:LiveStroke}|{type:'fill';anchor:SurfaceAnchor;color:string;symmetric:boolean}|{type:'decal';decal:Decal}|{type:'erase';stroke?:string;decal?:string}|{type:'selectDecal';id:string}|{type:'pick';color:string}|{type:'mask';detail:string}|{type:'tape';tape:TapePiece}|{type:'untape';id:string}|{type:'peel'};
+export type SurfaceTool='orbit'|'brush'|'fill'|'erase'|'decal'|'attachment'|'pick'|'mask';
+export type SurfaceOptions={tool:SurfaceTool;radius:number;opacity:number;brush:'round'|'soft';kind:DecalKind;text:string;image?:string;decalSize:number;rotation:number;attachmentId:AttachmentId;maskShape:'part'|'strip';tapeWidth:number;tapeLength:number;tapeAngle:number};
+export const DEFAULT_SURFACE:SurfaceOptions={tool:'orbit',radius:.06,opacity:.85,brush:'round',kind:'shield',text:'54',decalSize:.30,rotation:0,attachmentId:'searchlight',maskShape:'part',tapeWidth:.08,tapeLength:.4,tapeAngle:0};
+export type SurfaceAction={type:'stroke';stroke:LiveStroke}|{type:'fill';anchor:SurfaceAnchor;color:string;symmetric:boolean}|{type:'decal';decal:Decal}|{type:'attachment';id:AttachmentId;placement:AttachmentPlacement}|{type:'erase';stroke?:string;decal?:string}|{type:'selectDecal';id:string}|{type:'pick';color:string}|{type:'mask';detail:string}|{type:'tape';tape:TapePiece}|{type:'untape';id:string}|{type:'peel'};
 export const MAX_TAPES=24;
 export const MAX_STROKES=160,MAX_STROKE_POINTS=256,MAX_PAINT_POINTS=8192;
 export function validAnchor(value:unknown,kit:Kit):value is SurfaceAnchor {

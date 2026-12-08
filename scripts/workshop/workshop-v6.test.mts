@@ -11,13 +11,16 @@ import { validateKit, fresh, mount, complete, parseProject, commit, snapshot, tr
 import { applySurface } from '../../lib/workshop/surface.ts';
 import { applyKitPose } from '../../lib/workshop/poses.ts';
 import { MechanismPlayback, canAnimateKit } from '../../lib/workshop/motion.ts';
-import {applyPreset,paintSelection,paintTargets,modeColors,weatheringSelection,previewWeathering,DECAL_TARGETS,type Decal} from '../../lib/workshop/customization.ts';
+import {applyPreset,paintSelection,paintTargets,modeColors,weatheringSelection,previewWeathering,DECAL_TARGETS,DECAL_KINDS,type Decal} from '../../lib/workshop/customization.ts';
+import {ATTACHMENTS} from '../../lib/workshop/attachment-catalog.ts';
+import {createAttachmentLayer} from '../../lib/workshop/attachments.ts';
 import {applyWeathering,prepareWeatheringGeometry} from '../../lib/workshop/weathering.ts';
 import {CLEAN_WEATHERING,WEATHERING_PRESETS,weatheringContext,weatheringResponse,type WeatheringPreview} from '../../lib/workshop/weathering-state.ts';
 import {pickPart} from '../../lib/workshop/selection.ts';
 import {projectDecal,decalTarget} from '../../lib/workshop/decals.ts';
 import {projectSurface} from '../../lib/workshop/surface-geometry.ts';
 import {encodeStroke} from '../../lib/workshop/surface-state.ts';
+import {applySurfaceAction} from '../../lib/workshop/surface-actions.ts';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const output=process.env.WORKSHOP_V6_OUTPUT;
 const kit:Kit=JSON.parse(readFileSync(resolve(output ?? `${root}/public/workshop/crucio`,'kit.json'),'utf8'));
@@ -320,13 +323,36 @@ test('v6 PBR maps, grayscale edge wear and paint-compatible shared textures surv
   const map=[...maps][0] as MeshStandardMaterial['map'];
   const bitmap=map!.image as {data:Uint8Array;width:number;height:number};
   const pixels=bitmap.data;
-  assert.equal(bitmap.width,512); assert.equal(bitmap.height,512);
+  assert.equal(bitmap.width,768); assert.equal(bitmap.height,512);
   let minimum=255,maximum=0;
   for(let i=0;i<pixels.length;i+=4) {
     assert.equal(pixels[i],pixels[i+1]); assert.equal(pixels[i],pixels[i+2]);
     minimum=Math.min(minimum,pixels[i]); maximum=Math.max(maximum,pixels[i]);
   }
   assert.ok(maximum-minimum>30,'albedo must contain real surface variation');
+  const familyTiles=new Set<string>();
+  for(const detail of kit.details!) {
+    const root=scene.getObjectByName(detail.node);
+    root?.traverse(child=>{
+      if(!(child instanceof Mesh))return;
+      const uv=child.geometry.attributes.uv;
+      if(!uv?.count)return;
+      const x=uv.getX(0),y=uv.getY(0);
+      familyTiles.add(`${Math.floor(x*3)}:${Math.floor(y*2)}`);
+    });
+  }
+  assert.equal(familyTiles.size,6,'all authored surface families have mapped geometry');
+  for(const [label, slot, expectedColumn] of [
+    ['paired road wheel rim','steel',1], ['tread shoe ','armor',2],
+    ['paired road wheel rubber tire','dark',0], ['damper chrome piston','steel',1],
+  ] as const) {
+    const detail=kit.details!.find(d=>d.label.startsWith(label));
+    assert.ok(detail,`${label} exists`);
+    const root=scene.getObjectByName(detail.node)!;
+    let column=-1;
+    root.traverse(child=>{if(child instanceof Mesh && (child.material as MeshStandardMaterial).name===slot && column<0)column=Math.floor(child.geometry.attributes.uv.getX(0)*3);});
+    assert.equal(column,expectedColumn,`${label} uses its physical finish`);
+  }
   const batching=batchStaticParts(kit.parts.map(p=>scene.getObjectByName(p.node)!));
   assert.ok(batching.batches.length>0);
   for(const {mesh} of batching.batches) {
@@ -398,6 +424,48 @@ test('three paint modes migrate old work, retain detail/decal history and reject
   const copy=snapshot(p);copy.customization.decals[0].text='99';assert.equal(p.customization.decals[0].text,'07');
   const invalid=[{...p.customization,detailColors:{'expert:missing:armor':'#123456'}},{...p.customization,hardColors:{'D04:armor':'bad'}},{...p.customization,decals:[{...decal,target:'anything'}]},{...p.customization,decals:[{...decal,x:NaN}]},{...p.customization,decals:[{...decal,kind:'unknown'}]},{...p.customization,decals:[{...decal,text:'<script>'}]},{...p.customization,decals:[decal,decal]},{...p.customization,decals:Array.from({length:49},(_,i)=>({...decal,id:String(i)}))},{...p.customization,savedThemes:[{id:'user-x',name:'X',colors:{'missing:armor':'#123456'}}]}];
   for(const customization of invalid)assert.throws(()=>parseProject({...p,customization},kit));
+});
+
+test('expanded markings and optional accessories save, validate and follow their host',async()=>{
+  const decals=DECAL_KINDS.map((kind,i):Decal=>({id:`mark-${i}`,mode:'normal',target:'hatch',kind,text:'54',color:'#ffffff',x:0,y:0,size:.5,rotation:0}));
+  const base=fresh(kit);
+  const p=commit(base,{...snapshot(base),customization:{...base.customization,decals,attachments:ATTACHMENTS.map(a=>a.id)}});
+  assert.deepEqual(parseProject(JSON.parse(JSON.stringify(p)),kit),p);
+  assert.deepEqual(travel(p,'undo').customization.attachments,[]);
+  const old=JSON.parse(JSON.stringify(p));delete old.customization.attachments;
+  assert.deepEqual(parseProject(old,kit).customization.attachments,[]);
+  delete old.customization.attachmentPositions;
+  assert.deepEqual(parseProject(old,kit).customization.attachmentPositions,{});
+  assert.throws(()=>parseProject({...p,customization:{...p.customization,attachments:['unknown']}},kit));
+  const modelRoot=await model(),layer=createAttachmentLayer(modelRoot);
+  for(const spec of ATTACHMENTS)assert.ok(modelRoot.getObjectByName(`attachment_${spec.id}`)?.children.length,`${spec.id} has modeled geometry`);
+  const roof=kit.details!.find(d=>d.group==='F02'&&d.slots.length)!;
+  let roofMesh:Mesh|undefined;
+  modelRoot.getObjectByName(roof.node)!.traverse(node=>{if(node instanceof Mesh&&!roofMesh)roofMesh=node;});
+  assert.ok(roofMesh);
+  const normal={...fresh(kit),assembly:{...base.assembly,installed:[roof.id]}};
+  const free:Decal={...decals[5],id:'normal-free',target:'surface',anchor:{detail:roof.id,mesh:roofMesh.name,point:[0,0,0],normal:[0,0,1]},surfaceSize:.3};
+  const placed=applySurfaceAction(normal,kit,{type:'decal',decal:free});
+  assert.equal(placed.customization.decals[0].kind,'wings','normal mode accepts a free surface marking');
+  const placement={anchor:free.anchor!,rotation:35,size:.8};
+  const positioned=applySurfaceAction(normal,kit,{type:'attachment',id:'searchlight',placement});
+  assert.deepEqual(positioned.customization.attachmentPositions.searchlight,placement);
+  const stored=commit(p,{...snapshot(p),customization:{...p.customization,attachmentPositions:{searchlight:placement}}});
+  assert.deepEqual(parseProject(JSON.parse(JSON.stringify(stored)),kit).customization.attachmentPositions.searchlight,placement);
+  assert.throws(()=>parseProject({...stored,customization:{...stored.customization,attachmentPositions:{searchlight:{...placement,size:3}}}},kit));
+  const searchlight=modelRoot.getObjectByName('attachment_searchlight')!;
+  layer.sync(p);assert.equal(searchlight.visible,false,'unassembled host cannot show accessory');
+  layer.sync({...p,assembled:['A01','D01','D02','F02']});assert.equal(searchlight.visible,true);
+  modelRoot.updateMatrixWorld(true);
+  const before=searchlight.getWorldPosition(new Vector3()).x;
+  modelRoot.getObjectByName('D02')!.position.x+=.3;modelRoot.updateMatrixWorld(true);
+  assert.ok(Math.abs(searchlight.getWorldPosition(new Vector3()).x-before-.3)<1e-5,'accessory follows moving turret');
+  layer.sync(positioned);assert.equal(searchlight.parent?.name,roof.node,'free placement follows the exact assembled detail');
+  assert.equal(searchlight.visible,true);assert.ok(Math.abs(searchlight.scale.x-.8)<1e-6);
+  const moved=searchlight.getWorldPosition(new Vector3()).x;
+  modelRoot.getObjectByName(roof.node)!.position.x+=.2;modelRoot.updateMatrixWorld(true);
+  assert.ok(Math.abs(searchlight.getWorldPosition(new Vector3()).x-moved-.2)<1e-5);
+  layer.dispose();assert.equal(modelRoot.getObjectByName('attachment_searchlight'),undefined);
 });
 
 test('detail paint and finishes override module presets with symmetric and isolated reset',async()=>{

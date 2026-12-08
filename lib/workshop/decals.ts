@@ -1,4 +1,4 @@
-import {Box3,CanvasTexture,Euler,Matrix3,Mesh,MeshStandardMaterial,Object3D,Quaternion,Raycaster,SRGBColorSpace,Vector3,type BufferGeometry} from 'three';
+import {Box3,CanvasTexture,Euler,Matrix3,Mesh,MeshStandardMaterial,Object3D,Quaternion,Raycaster,SRGBColorSpace,TextureLoader,Vector3,type BufferGeometry} from 'three';
 import {DecalGeometry} from 'three/examples/jsm/geometries/DecalGeometry.js';
 import {DECAL_TARGETS,type Decal} from './customization.ts';
 import type {Kit,Snapshot} from './project.ts';
@@ -49,6 +49,7 @@ export function projectDecal(model:Object3D,kit:Kit,decal:Decal):{parent:Object3
 }
 
 function texture(decal:Decal) {
+  if(decal.image){const map=new TextureLoader().load(decal.image);map.colorSpace=SRGBColorSpace;return map;}
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
   const c=canvas.getContext('2d')!;c.fillStyle=decal.color;c.strokeStyle=decal.color;c.lineWidth=24;c.lineJoin='round';
   if(decal.kind==='number') {c.textAlign='center';c.textBaseline='middle';c.font=`900 ${decal.text.length>4?90:200}px monospace`;c.fillText(decal.text||'54',256,265,470);}
@@ -56,6 +57,37 @@ function texture(decal:Decal) {
   if(decal.kind==='star') {c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?85:195;const x=256+Math.cos(a)*r,y=256+Math.sin(a)*r;if(!i)c.moveTo(x,y);else c.lineTo(x,y);}c.closePath();c.fill();}
   if(decal.kind==='chevron') for(let i=-2;i<4;i++){c.beginPath();c.moveTo(i*150,80);c.lineTo(i*150+70,80);c.lineTo(i*150+270,432);c.lineTo(i*150+200,432);c.closePath();c.fill();}
   if(decal.kind==='kills') {for(let i=0;i<4;i++)c.fillRect(105+i*90,115,22,280);c.beginPath();c.moveTo(75,360);c.lineTo(435,150);c.stroke();}
+  if(decal.kind==='wings') {
+    for(const side of [-1,1]) {
+      c.save();c.translate(256,0);c.scale(side,1);
+      for(let i=0;i<4;i++){c.beginPath();c.moveTo(22,245+i*18);c.lineTo(70+i*25,135+i*27);c.lineTo(205-i*8,155+i*36);c.lineTo(85,275+i*20);c.closePath();c.fill();}
+      c.restore();
+    }
+    c.beginPath();c.moveTo(256,165);c.lineTo(310,255);c.lineTo(256,365);c.lineTo(202,255);c.closePath();c.fill();
+  }
+  if(decal.kind==='gear') {
+    c.save();c.translate(256,256);
+    for(let i=0;i<12;i++){c.save();c.rotate(i*Math.PI/6);c.fillRect(-22,-202,44,67);c.restore();}
+    c.beginPath();c.arc(0,0,150,0,Math.PI*2);c.fill();
+    c.globalCompositeOperation='destination-out';c.beginPath();c.arc(0,0,75,0,Math.PI*2);c.fill();c.restore();
+  }
+  if(decal.kind==='crosshair') {
+    for(const r of [118,185]){c.beginPath();c.arc(256,256,r,0,Math.PI*2);c.stroke();}
+    for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){c.beginPath();c.moveTo(256+140*Math.cos(a),256+140*Math.sin(a));c.lineTo(256+230*Math.cos(a),256+230*Math.sin(a));c.stroke();}
+    c.beginPath();c.arc(256,256,20,0,Math.PI*2);c.fill();
+  }
+  if(decal.kind==='laurel') {
+    for(const side of [-1,1])for(let i=0;i<6;i++){
+      const y=370-i*46,x=256+side*(115+i*9);
+      c.save();c.translate(x,y);c.rotate(side*(.52+i*.1));c.beginPath();c.ellipse(0,0,22,58,0,0,Math.PI*2);c.fill();c.restore();
+    }
+    c.beginPath();c.moveTo(214,398);c.lineTo(256,430);c.lineTo(298,398);c.stroke();
+  }
+  if(decal.kind==='hazard') {
+    c.lineWidth=20;c.strokeRect(78,78,356,356);
+    c.beginPath();c.moveTo(256,118);c.lineTo(397,380);c.lineTo(115,380);c.closePath();c.stroke();
+    c.fillRect(245,205,22,100);c.beginPath();c.arc(256,340,13,0,Math.PI*2);c.fill();
+  }
   const map=new CanvasTexture(canvas);map.colorSpace=SRGBColorSpace;return map;
 }
 

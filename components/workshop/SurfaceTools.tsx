@@ -12,7 +12,7 @@ export function SurfaceTools({options,onOptions,color,onColor,project,disabled,l
   const t=(ko:string,en:string)=>lang==='ko'?ko:en;
   const decal=project.customization.decals.find(d=>d.id===selected&&d.mode===project.mode&&d.anchor);
   const strokes=project.customization.strokes.filter(s=>s.mode===project.mode);
-  const tools:[SurfaceTool,string,string][]=[['orbit','✥',t('시점 돌리기','Orbit')],['brush','🖌',t('붓·에어브러시','Brush')],['fill','▣',t('부품 채우기','Fill')],['pick','◉',t('스포이드','Eyedropper')],['mask','▤',t('마스킹 테이프','Masking')],['erase','⌫',t('지우기','Erase')],['decal','★',t('데칼','Decal')]];
+  const tools:[Exclude<SurfaceTool,'attachment'>,string,string][]=[['orbit','✥',t('시점 돌리기','Orbit')],['brush','🖌',t('붓·에어브러시','Brush')],['fill','▣',t('부품 채우기','Fill')],['pick','◉',t('스포이드','Eyedropper')],['mask','▤',t('마스킹 테이프','Masking')],['erase','⌫',t('지우기','Erase')],['decal','★',t('데칼','Decal')]];
   const taped=project.customization.masked.filter(k=>k.startsWith(`${project.mode}:`)).length+project.customization.tapes.filter(p=>p.mode===project.mode).length;
   const use=(tool:SurfaceTool,extra:Partial<SurfaceOptions>={})=>onOptions({...options,...extra,tool});
   const weathered=Object.keys(project.customization.weathering).some(k=>k.startsWith(`${project.mode}:`));
@@ -43,7 +43,7 @@ export function SurfaceTools({options,onOptions,color,onColor,project,disabled,l
       <label>{t('불투명도 (에어브러시는 겹쳐 뿌리기)','Opacity (layer airbrush passes)')} · {Math.round(options.opacity*100)}%<input type="range" min=".1" max="1" step=".05" value={options.opacity} onChange={e=>onOptions({...options,opacity:Number(e.target.value)})}/></label>
     </>}
     {options.tool==='decal'&&<>
-      <label>{t('새 데칼 문양','New decal design')}<select value={options.kind} onChange={e=>onOptions({...options,kind:e.target.value as Decal['kind']})}>{DECAL_KINDS.map(k=><option value={k} key={k}>{({number:t('번호·문자','Number / text'),shield:t('방패','Shield'),star:t('별','Star'),chevron:t('경고 빗금','Warning stripes'),kills:t('격파 표식','Kill marks')})[k]}</option>)}</select></label>
+      <label>{t('새 데칼 문양','New decal design')}<select value={options.kind} onChange={e=>onOptions({...options,kind:e.target.value as Decal['kind']})}>{DECAL_KINDS.map(k=><option value={k} key={k}>{({number:t('번호·문자','Number / text'),shield:t('방패','Shield'),star:t('별','Star'),chevron:t('경고 빗금','Warning stripes'),kills:t('격파 표식','Kill marks'),wings:t('날개 휘장','Winged insignia'),gear:t('기어 휘장','Gear insignia'),crosshair:t('조준 원형','Target reticle'),laurel:t('월계 휘장','Laurel wreath'),hazard:t('위험 경고','Hazard warning')})[k]}</option>)}</select></label>
       {options.kind==='number'&&<input aria-label={t('새 데칼 문자','New decal text')} maxLength={12} value={options.text} onChange={e=>onOptions({...options,text:e.target.value.replace(/[^A-Za-z0-9 -]/g,'')})}/>}
       <label>{t('새 데칼 크기','New decal size')}<input type="range" min=".04" max="1" step=".01" value={options.decalSize} onChange={e=>onOptions({...options,decalSize:Number(e.target.value)})}/></label>
       <label>{t('새 데칼 회전','New decal rotation')} · {options.rotation}°<input type="range" min="-180" max="180" step="5" value={options.rotation} onChange={e=>onOptions({...options,rotation:Number(e.target.value)})}/></label>
@@ -66,6 +66,7 @@ export function SurfaceTools({options,onOptions,color,onColor,project,disabled,l
       mask:t('클릭해 붙이고, 붙인 테이프를 다시 클릭해 뗍니다. 부품 감싸기는 붓과 채우기를 모두 막고, 직선 조각은 붓과 에어브러시만 테이프 선에서 잘라냅니다.','Click to tape, click tape again to peel. A wrapped part blocks brush and fill; a strip trims brush and airbrush along its edges.'),
       erase:t('붓 자국은 획 전체, 데칼은 하나를 지웁니다.','Removes a whole stroke or one decal.'),
       decal:t('표면을 클릭해 붙이고 드래그해 위치를 잡으세요. Esc로 취소합니다.','Click to place, drag to position. Esc cancels.'),
+      attachment:t('선택형 장착품을 클릭·드래그로 놓습니다. Esc로 취소합니다.','Click and drag to place the selected accessory. Esc cancels.'),
     })[options.tool]}</p>
     <button onPointerDown={()=>onCompare(true)} onPointerUp={()=>onCompare(false)} onPointerLeave={()=>onCompare(false)} onKeyDown={e=>{if(e.key===' '||e.key==='Enter')onCompare(true);}} onKeyUp={()=>onCompare(false)} onBlur={()=>onCompare(false)}>{t('누르고 있으면 도색 전 모습','Hold to see it unpainted')}</button>
     <details className={styles.fine}><summary>{t('도색 레이어','Paint layers')}</summary>

@@ -1,11 +1,12 @@
 import type { FinishMode, Kit, Project, Snapshot, SurfaceFinish } from './project.ts';
 import {CLEAN_WEATHERING,WEATHERING_KEYS,type Weathering,type WeatheringPreview} from './weathering-state.ts';
 import type {SurfaceAnchor,PaintStroke,TapePiece} from './surface-state.ts';
+import type {AttachmentId,AttachmentPlacement} from './attachment-catalog.ts';
 
 export const MODES = ['normal','hard','expert'] as const;
-export type DecalKind = 'number'|'shield'|'star'|'chevron'|'kills';
-export const DECAL_KINDS: DecalKind[]=['number','shield','star','chevron','kills'];
-export type Decal = {id:string; mode:FinishMode; target:string; kind:DecalKind; text:string; color:string; x:number; y:number; size:number; rotation:number;anchor?:SurfaceAnchor;surfaceSize?:number};
+export type DecalKind = 'number'|'shield'|'star'|'chevron'|'kills'|'wings'|'gear'|'crosshair'|'laurel'|'hazard';
+export const DECAL_KINDS: DecalKind[]=['number','shield','star','chevron','kills','wings','gear','crosshair','laurel','hazard'];
+export type Decal = {id:string; mode:FinishMode; target:string; kind:DecalKind; text:string; color:string; x:number; y:number; size:number; rotation:number;anchor?:SurfaceAnchor;surfaceSize?:number;image?:string};
 export const DECAL_TARGETS = [
   {id:'hatch',ko:'포탑 상부',en:'Turret roof',group:'F02',label:'hatch red identification plate',side:0,normal:[0,1,0],width:.23,height:.30},
   {id:'front-left',ko:'좌전방 궤도 장갑',en:'Front left armor',group:'C01',label:'front fender red armor deck',side:-1,normal:[0,1,0],width:.42,height:.64},
@@ -23,8 +24,8 @@ export const PRESETS = [
   {id:'desert',ko:'사막 배색',en:'Desert colors',armor:'#b8a27d',accent:'#8d6b49',steel:'#9d9787',dark:'#443e34',warning:'#d3b770',light:'#ffcf8a'},
   {id:'snow',ko:'설원 배색',en:'Snow colors',armor:'#d3dce0',accent:'#849aab',steel:'#b2bec5',dark:'#3a4854',warning:'#c8b572',light:'#a8e6ff'},
 ];
-export type Customization = {hardColors:Record<string,string>; detailColors:Record<string,string>; weathering:Record<string,Weathering>; strokes:PaintStroke[];presets:Record<FinishMode,string>; decals:Decal[]; savedThemes:{id:string;name:string;colors:Record<string,string>}[]; masked:string[]; tapes:(TapePiece&{mode:FinishMode})[]};
-export function emptyCustomization():Customization {return {hardColors:{},detailColors:{},weathering:{},strokes:[],presets:{normal:'factory',hard:'primer',expert:'plastic'},decals:[],savedThemes:[],masked:[],tapes:[]};}
+export type Customization = {hardColors:Record<string,string>; detailColors:Record<string,string>; weathering:Record<string,Weathering>; strokes:PaintStroke[];presets:Record<FinishMode,string>; decals:Decal[]; attachments:AttachmentId[]; attachmentPositions:Partial<Record<AttachmentId,AttachmentPlacement>>; savedThemes:{id:string;name:string;colors:Record<string,string>}[]; masked:string[]; tapes:(TapePiece&{mode:FinishMode})[]};
+export function emptyCustomization():Customization {return {hardColors:{},detailColors:{},weathering:{},strokes:[],presets:{normal:'factory',hard:'primer',expert:'plastic'},decals:[],attachments:[],attachmentPositions:{},savedThemes:[],masked:[],tapes:[]};}
 export function modeColors(p:Snapshot) {return p.mode==='expert'?p.expertColors:p.mode==='hard'?p.customization.hardColors:p.colors;}
 export function withColors(p:Snapshot,colors:Record<string,string>):Snapshot {
   return p.mode==='expert'?{...p,expertColors:colors}:p.mode==='hard'?{...p,customization:{...p.customization,hardColors:colors}}:{...p,colors};

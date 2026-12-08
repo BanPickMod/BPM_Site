@@ -1,4 +1,6 @@
 import { MODES, DECAL_KINDS, DECAL_TARGETS, emptyCustomization, type Customization, type Decal } from './customization.ts';
+import {ATTACHMENTS,type AttachmentId,type AttachmentPlacement} from './attachment-catalog.ts';
+import {MAX_IMAGE_DECALS,validDecalImage} from './decal-image.ts';
 import {WEATHERING_KEYS,type Weathering} from './weathering-state.ts';
 import {emptyAssembly,assemblyPlan,installStep,detailPhase,gateCount,type AssemblyState} from './assembly.ts';
 import {validAnchor,validTape,copyTape,decodePatch,MAX_TAPES,MAX_STROKES,MAX_STROKE_POINTS,MAX_PAINT_POINTS,type PaintStroke} from './surface-state.ts';
@@ -220,18 +222,32 @@ export function parseProject(value: unknown, kit: Kit): Project {
         customization.tapes=tapes;
       }
       for(const m of MODES) {if(typeof c.presets[m]!=='string'||c.presets[m].length>80)throw Error('Invalid preset');customization.presets[m]=c.presets[m];}
-      const ids=new Set<string>();
+      const ids=new Set<string>();let imageCount=0;
       const decals:Decal[]=[];
       for(const d of c.decals) {
         if(!record(d)||typeof d.id!=='string'||!d.id||d.id.length>80||ids.has(d.id)||!MODES.includes(d.mode as FinishMode)||!(DECAL_TARGETS.some(t=>t.id===d.target)||d.target==='surface')||!DECAL_KINDS.includes(d.kind as Decal['kind'])||typeof d.text!=='string'||!/^[A-Za-z0-9 -]{0,12}$/.test(d.text)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid decal');
+        if(d.image!==undefined&&(!validDecalImage(d.image)||++imageCount>MAX_IMAGE_DECALS))throw Error('Invalid decal image');
         for(const [key,min,max] of [['x',-.4,.4],['y',-.4,.4],['size',.2,1.5],['rotation',-180,180]] as const) if(typeof d[key]!=='number'||!Number.isFinite(d[key])||d[key]<min||d[key]>max)throw Error('Invalid decal transform');
         if(d.target==='surface') {
           if(typeof d.surfaceSize!=='number'||!Number.isFinite(d.surfaceSize)||d.surfaceSize<.04||d.surfaceSize>1)throw Error('Invalid free decal anchor');
           if(!validAnchor(d.anchor,kit)){if(!sameAsset)continue;throw Error('Invalid free decal anchor');}
         }
-        ids.add(d.id);decals.push({id:d.id,mode:d.mode,target:d.target,kind:d.kind,text:d.text,color:d.color,x:d.x,y:d.y,size:d.size,rotation:d.rotation,...(d.target==='surface'?{anchor:structuredClone(d.anchor),surfaceSize:d.surfaceSize}:{})} as Decal);
+        ids.add(d.id);decals.push({id:d.id,mode:d.mode,target:d.target,kind:d.kind,text:d.text,color:d.color,x:d.x,y:d.y,size:d.size,rotation:d.rotation,...(d.image?{image:d.image}:{}),...(d.target==='surface'?{anchor:structuredClone(d.anchor),surfaceSize:d.surfaceSize}:{})} as Decal);
       }
       customization.decals=decals;
+      if(c.attachments!==undefined) {
+        if(!Array.isArray(c.attachments)||c.attachments.length>ATTACHMENTS.length||new Set(c.attachments).size!==c.attachments.length||c.attachments.some(id=>typeof id!=='string'||!ATTACHMENTS.some(a=>a.id===id)))throw Error('Invalid attachments');
+        customization.attachments=[...c.attachments] as AttachmentId[];
+      }
+      if(c.attachmentPositions!==undefined) {
+        if(!record(c.attachmentPositions)||Object.keys(c.attachmentPositions).length>ATTACHMENTS.length)throw Error('Invalid attachment positions');
+        for(const [id,value] of Object.entries(c.attachmentPositions)) {
+          if(!ATTACHMENTS.some(a=>a.id===id)||!record(value))throw Error('Invalid attachment position');
+          if(!validAnchor(value.anchor,kit)){if(!sameAsset)continue;throw Error('Invalid attachment anchor');}
+          if(typeof value.rotation!=='number'||!Number.isFinite(value.rotation)||Math.abs(value.rotation)>180||typeof value.size!=='number'||!Number.isFinite(value.size)||value.size<.5||value.size>1.5)throw Error('Invalid attachment transform');
+          customization.attachmentPositions[id as AttachmentId]=structuredClone(value) as AttachmentPlacement;
+        }
+      }
       ids.clear();
       customization.savedThemes=c.savedThemes.map(t=>{
         if(!record(t)||typeof t.id!=='string'||!/^user-[a-z0-9-]{1,70}$/i.test(t.id)||ids.has(t.id)||typeof t.name!=='string'||!t.name.trim()||t.name.length>40)throw Error('Invalid saved theme');

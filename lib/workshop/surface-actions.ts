@@ -1,10 +1,11 @@
-import {paintSelection} from './customization.ts';
+import {paintSelection,DECAL_KINDS} from './customization.ts';
+import {ATTACHMENTS} from './attachment-catalog.ts';
 import type {Kit,Project,Snapshot} from './project.ts';
 import {encodeStroke,validAnchor,validTape,copyTape,paintPointCount,MAX_TAPES,MAX_STROKES,MAX_STROKE_POINTS,MAX_PAINT_POINTS,type SurfaceAction} from './surface-state.ts';
 
 /** A completed gesture produces one snapshot; cancelling never calls this function. */
 export function applySurfaceAction(p:Project,kit:Kit,action:SurfaceAction):Snapshot {
-  if(p.mode==='normal'||action.type==='selectDecal'||action.type==='pick')return p;
+  if((p.mode==='normal'&&action.type!=='decal'&&action.type!=='attachment')||action.type==='selectDecal'||action.type==='pick')return p;
   const installed=(a:Parameters<typeof validAnchor>[0])=>validAnchor(a,kit)&&p.assembly.installed.includes(a.detail);
   const customization=structuredClone(p.customization);
   if(action.type==='stroke') {
@@ -37,9 +38,14 @@ export function applySurfaceAction(p:Project,kit:Kit,action:SurfaceAction):Snaps
     customization.tapes=customization.tapes.filter(t=>t.mode!==p.mode);
     customization.masked=customization.masked.filter(k=>!k.startsWith(`${p.mode}:`));
     if(customization.tapes.length===p.customization.tapes.length&&customization.masked.length===p.customization.masked.length)return p;
+  } else if(action.type==='attachment') {
+    const {id,placement}=action;
+    if(!ATTACHMENTS.some(a=>a.id===id)||!installed(placement.anchor)||!Number.isFinite(placement.rotation)||Math.abs(placement.rotation)>180||!Number.isFinite(placement.size)||placement.size<.5||placement.size>1.5)throw Error('Invalid attachment placement');
+    if(!customization.attachments.includes(id))customization.attachments.push(id);
+    customization.attachmentPositions[id]=structuredClone(placement);
   } else if(action.type==='decal') {
     const d=action.decal;
-    if(d.mode!==p.mode||d.target!=='surface'||!installed(d.anchor)||!/^#[0-9a-f]{6}$/i.test(d.color)||!['number','shield','star','chevron','kills'].includes(d.kind)||!d.id||d.id.length>80||!d.surfaceSize||d.surfaceSize<.04||d.surfaceSize>1||!Number.isFinite(d.rotation)||Math.abs(d.rotation)>180||!Number.isFinite(d.size)||d.size<.2||d.size>1.5)throw Error('Invalid surface decal');
+    if(d.mode!==p.mode||d.target!=='surface'||!installed(d.anchor)||!/^#[0-9a-f]{6}$/i.test(d.color)||!DECAL_KINDS.includes(d.kind)||!d.id||d.id.length>80||!d.surfaceSize||d.surfaceSize<.04||d.surfaceSize>1||!Number.isFinite(d.rotation)||Math.abs(d.rotation)>180||!Number.isFinite(d.size)||d.size<.2||d.size>1.5)throw Error('Invalid surface decal');
     const previous=customization.decals.find(v=>v.id===d.id);
     if(previous&&previous.mode!==p.mode)return p;
     if(!previous&&customization.decals.length>=48)throw Error('Decal layer is full (48).');

@@ -1,6 +1,7 @@
 /** Rebindable single-key shortcuts. Undo/redo and Escape stay fixed. */
 export const ACTIONS=[
-  ['orbit','v','시점 돌리기','Orbit'],['brush','b','붓','Brush'],['fill','f','채우기','Fill'],['pick','i','스포이드','Eyedropper'],['mask','m','마스킹','Masking'],['erase','e','지우기','Erase'],['decal','d','데칼','Decal'],
+  ['moveForward','w','앞으로 이동','Move forward'],['moveLeft','a','왼쪽 이동','Move left'],['moveBack','s','뒤로 이동','Move back'],['moveRight','d','오른쪽 이동','Move right'],
+  ['orbit','v','시점 돌리기','Orbit'],['brush','b','붓','Brush'],['fill','f','채우기','Fill'],['pick','i','스포이드','Eyedropper'],['mask','m','마스킹','Masking'],['erase','e','지우기','Erase'],['decal','c','데칼','Decal'],
   ['smaller','[','붓 작게','Smaller brush'],['larger',']','붓 크게','Larger brush'],
   ['turnX','x','부품 X축 회전','Turn part X'],['turnY','y','부품 Y축 회전','Turn part Y'],['turnZ','z','부품 Z축 회전','Turn part Z'],['rings','r','회전 고리','Rotation rings'],
   ['drive','g','주행 시작·정지','Drive on/off'],['fire','j','발사','Fire'],
@@ -18,6 +19,15 @@ export function parseBindings(text:string|null):Bindings {
   try {
     const saved=JSON.parse(text??'') as Partial<Bindings>;
     for(const [id] of ACTIONS)if(usable(saved[id]))result[id]=saved[id]!.toLowerCase();
+    // Preferences saved before the movement keys existed may already use W, A, S or D.
+    for(const [added,key] of ACTIONS){
+      if(!added.startsWith('move')||usable(saved[added]))continue;
+      for(const [id,fallback] of ACTIONS){
+        if(id===added||!usable(saved[id])||result[id]!==key)continue;
+        const taken=new Set(Object.values(result));
+        result[id]=[fallback,...'cknopqu'].find(k=>!taken.has(k))??fallback;
+      }
+    }
   } catch { /* A damaged preference falls back to the defaults. */ }
   return result;
 }
@@ -30,4 +40,9 @@ export function rebind(bindings:Bindings,action:Action,key:string):Bindings {
   next[action]=wanted;return next;
 }
 export function actionFor(bindings:Bindings,key:string):Action|undefined {return ACTIONS.find(([id])=>bindings[id]===key.toLowerCase())?.[0];}
+/** Camera direction from the held movement actions: x is right, z is forward. */
+export function moveVector(held:Iterable<Action>):[number,number] {
+  const on=new Set(held);
+  return [Number(on.has('moveRight'))-Number(on.has('moveLeft')),Number(on.has('moveForward'))-Number(on.has('moveBack'))];
+}
 export function keyLabel(key:string) {return key.toUpperCase();}

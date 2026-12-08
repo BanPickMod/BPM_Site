@@ -10,6 +10,7 @@ export function HelpPanel({keys,lang,onKeys,onClose}:{keys:Bindings;lang:string;
   return <dialog ref={dialog} className={styles.dialog} onClose={onClose} aria-label={t('조작 도움말','Controls help')}>
     <h2>{t('조작 도움말','Controls')}</h2>
     <ul>
+      <li>{t('W / A / S / D(누르고 있기): 바닥을 따라 앞·왼쪽·뒤·오른쪽으로 시점 이동. 기본 시점 버튼으로 되돌립니다.','Hold W / A / S / D to move the view forward, left, back and right over the floor. Home view brings it back.')}</li>
       <li>{t('빈 곳 끌기: 시점 회전 · 오른쪽 버튼 끌기: 화면 이동 · 휠: 확대','Drag empty space: orbit · Right-drag: pan · Wheel: zoom')}</li>
       <li>{t('주황색 부품 끌기: 이동 · 끄는 중 휠: 앞뒤 깊이 (Shift: 미세)','Drag the amber part to move · Wheel while dragging: depth (Shift: fine)')}</li>
       <li>{t('전문가는 화면 위치와 깊이가 모두 맞아야 결합됩니다.','Expert needs both screen position and depth to match.')}</li>

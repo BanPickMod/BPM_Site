@@ -11,6 +11,7 @@ const ko = {
   soon: "준비 중",
   nav: {
     home: "홈",
+    workshop: "병기창",
     news: "뉴스",
     guide: "가이드",
     wiki: "위키",
@@ -51,6 +52,7 @@ const en: Dictionary = {
   soon: "Coming soon",
   nav: {
     home: "Home",
+    workshop: "Armory",
     news: "News",
     guide: "Guide",
     wiki: "Wiki",

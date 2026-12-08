@@ -19,6 +19,7 @@ export const primaryNav: NavItem[] = [
 export const secondaryNav: NavItem[] = [
   { key: "ai", path: "/ai", live: true },
   { key: "replay", path: "/replay-analysis", live: true },
+  { key: "workshop", path: "/workshop", live: true },
   { key: "events", path: "/events", live: false },
   { key: "ladder", path: "/ladder", live: true },
 ];

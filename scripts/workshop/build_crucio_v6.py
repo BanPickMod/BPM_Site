@@ -34,7 +34,7 @@ from crucio_v6_subassemblies import (
     build_middle_pod_armor_and_stowed_leg,
     build_crew_interior_and_hatch,
 )
-from crucio_surface_finish import configure_materials, finish_mesh
+from crucio_surface_finish import configure_materials, finish_mesh, surface_family
 from crucio_turret_panels import crown_panel, mantlet_roof
 
 bpy.ops.object.select_all(action='SELECT')
@@ -111,10 +111,13 @@ def register_slot(detail_obj, slot):
 
 
 def geometry(p, verts, faces, slot='armor', bevel=0.008, loc=(0.0, 0.0, 0.0), rotation=(0.0, 0.0, 0.0), smooth=False):
+    label = next((d['label'] for d in reversed(details) if d['id'] == p.name), '')
+    family = surface_family(label, slot)
     key = (
         tuple(tuple(round(v, 6) for v in pt) for pt in verts),
         tuple(tuple(f) for f in faces),
         slot,
+        family,
         round(bevel, 6),
         smooth,
     )
@@ -143,7 +146,7 @@ def geometry(p, verts, faces, slot='armor', bevel=0.008, loc=(0.0, 0.0, 0.0), ro
             data = bpy.data.meshes.new_from_object(ev)
             bpy.data.objects.remove(temp, do_unlink=True)
         data.materials.append(mats[slot])
-        finish_mesh(data, base_normals, slot)
+        finish_mesh(data, base_normals, slot, family)
         cache[key] = data
     o = bpy.data.objects.new(f'{p.name}__{slot}_{len(p.children)}', data)
     bpy.context.collection.objects.link(o)

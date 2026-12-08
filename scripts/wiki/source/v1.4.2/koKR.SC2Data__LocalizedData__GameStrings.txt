@@ -232,18 +232,18 @@ Button/Name/BPM_CorsairDisruptionWeb=디스크럽션 웹
 Button/Tooltip/BPM_CorsairDisruptionWeb=대상 지역에 디스크럽션 웹을 생성합니다. 영역 안의 적 지상 유닛과 구조물은 공격할 수 없습니다.
 Button/Hotkey/BPM_CorsairDisruptionWeb=D
 Button/Name/BPM_ResearchCorsairDisruptionWeb=디스크럽션 웹 연구
-Button/Tooltip/BPM_ResearchCorsairDisruptionWeb=<IMG path="Assets\Textures\icon-mineral-protoss.dds" height="20" width="20"/> 200   <IMG path="Assets\Textures\icon-gas-protoss.dds" height="20" width="20"/> 200   <IMG path="Assets\Textures\icon-time-protoss.dds" height="20" width="20"/> 80<n/><n/>커세어이 디스크럽션 웹을 시전할 수 있게 합니다. 디스크럽션 웹 영역 안의 적 지상 유닛과 구조물은 공격할 수 없게 됩니다.
+Button/Tooltip/BPM_ResearchCorsairDisruptionWeb=<IMG path="Assets\Textures\icon-mineral-protoss.dds" height="20" width="20"/> 200   <IMG path="Assets\Textures\icon-gas-protoss.dds" height="20" width="20"/> 200   <IMG path="Assets\Textures\icon-time-protoss.dds" height="20" width="20"/> 80<n/><n/>커세어가 디스크럽션 웹을 시전할 수 있게 합니다. 디스크럽션 웹 영역 안의 적 지상 유닛과 구조물은 공격할 수 없게 됩니다.
 Button/Hotkey/BPM_ResearchCorsairDisruptionWeb=W
 Button/Name/DefilerMPDarkSwarm=다크 스웜
 Button/Tooltip/DefilerMPDarkSwarm=대상 지역에 다크 스웜 구름을 생성합니다.<n/><n/>다크 스웜 범위 내에 있는 <c val="ffff80">아군 유닛</c>은 원거리 공격으로부터 받는 피해가 <c val="00ff00">50% 감소</c>합니다.
 Button/Hotkey/DefilerMPDarkSwarm=W
 Upgrade/Name/BPM_DefilerConsume=흡수 연구
 Button/Name/BPM_ResearchDefilerConsume=흡수 연구
-Button/Tooltip/BPM_ResearchDefilerConsume=<IMG path="Assets\Textures\icon-mineral-zerg.dds" height="20" width="20"/> 100   <IMG path="Assets\Textures\icon-gas-zerg.dds" height="20" width="20"/> 100   <IMG path="Assets\Textures\icon-time-zerg.dds" height="20" width="20"/> 80<n/><n/>디파일러이 아군 저그 유닛을 흡수하여 에너지를 50 회복할 수 있게 합니다.
+Button/Tooltip/BPM_ResearchDefilerConsume=<IMG path="Assets\Textures\icon-mineral-zerg.dds" height="20" width="20"/> 100   <IMG path="Assets\Textures\icon-gas-zerg.dds" height="20" width="20"/> 100   <IMG path="Assets\Textures\icon-time-zerg.dds" height="20" width="20"/> 80<n/><n/>디파일러가 아군 저그 유닛을 흡수하여 에너지를 50 회복할 수 있게 합니다.
 Button/Hotkey/BPM_ResearchDefilerConsume=C
 Upgrade/Name/BPM_DefilerPlague=역병 연구
 Button/Name/BPM_ResearchDefilerPlague=역병 연구
-Button/Tooltip/BPM_ResearchDefilerPlague=<IMG path="Assets\Textures\icon-mineral-zerg.dds" height="20" width="20"/> 150   <IMG path="Assets\Textures\icon-gas-zerg.dds" height="20" width="20"/> 150   <IMG path="Assets\Textures\icon-time-zerg.dds" height="20" width="20"/> 100<n/><n/>디파일러이 역병을 시전할 수 있게 합니다. 대상 지역의 적 유닛과 구조물에 지속 피해를 입힙니다.
+Button/Tooltip/BPM_ResearchDefilerPlague=<IMG path="Assets\Textures\icon-mineral-zerg.dds" height="20" width="20"/> 150   <IMG path="Assets\Textures\icon-gas-zerg.dds" height="20" width="20"/> 150   <IMG path="Assets\Textures\icon-time-zerg.dds" height="20" width="20"/> 100<n/><n/>디파일러가 역병을 시전할 수 있게 합니다. 대상 지역의 적 유닛과 구조물에 지속 피해를 입힙니다.
 Button/Hotkey/BPM_ResearchDefilerPlague=G
 Upgrade/Name/BPM_DefilerEnergy=메타시냅스 결절 연구
 Button/Name/BPM_ResearchDefilerEnergy=메타시냅스 결절 연구

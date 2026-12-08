@@ -1,5 +1,5 @@
 export const MAX_DECAL_IMAGE_LENGTH=90_000;
-export const MAX_IMAGE_DECALS=8;
+export const MAX_IMAGE_DECALS=12;
 export function validDecalImage(value:unknown):value is string {
   return typeof value==='string'&&value.length<=MAX_DECAL_IMAGE_LENGTH&&/^data:image\/(?:webp|png);base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value);
 }

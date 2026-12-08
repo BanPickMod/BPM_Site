@@ -578,11 +578,11 @@
       "en": "Tactical caster"
     },
     "producer": {
-      "ko": "애벌레 (파멸충 언덕 + 군락)",
+      "ko": "애벌레 (디파일러 언덕 + 군락)",
       "en": "Larva (Defiler Mound + Lair)"
     },
     "requires": {
-      "ko": "파멸충 언덕",
+      "ko": "디파일러 언덕",
       "en": "Defiler Mound"
     },
     "diff": [

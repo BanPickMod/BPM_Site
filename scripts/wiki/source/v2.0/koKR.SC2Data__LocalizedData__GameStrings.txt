@@ -15,13 +15,13 @@ Behavior/Tooltip/BPM_RavenFireControlMark=통합 화력 관제망에 포착되�
 Behavior/Tooltip/BPM_ScienceVesselDefensiveMatrix=최대 16의 피해를 흡수합니다.
 Behavior/Tooltip/BPM_ScienceVesselLockdown=이 기계 유닛은 락다운되어 이동, 공격, 능력 사용이 봉쇄됩니다.
 Button/Name/BPM_Aberration=변형체 변태
-Button/Name/BPM_Arbiter=중재자 소환
+Button/Name/BPM_Arbiter=아비터 소환
 Button/Name/BPM_ArbiterRecall=리콜 연구
 Button/Name/BPM_ArbiterStasisField=스테이시스 필드 연구
-Button/Name/BPM_Corsair=해적선 생산
+Button/Name/BPM_Corsair=커세어 생산
 Button/Name/BPM_CorsairDisruptionWeb=디스크럽션 웹
 Button/Name/BPM_CrucioSuppressor=크루시오 완충기
-Button/Name/BPM_Defiler=파멸충 변태
+Button/Name/BPM_Defiler=디파일러 변태
 Button/Name/BPM_DefilerConsume=흡수
 Button/Name/BPM_DefilerMound=디파일러 언덕 변태
 Button/Name/BPM_Dragoon=드라군 소환
@@ -100,14 +100,14 @@ Button/Name/ViperConsumeStructure=흡수
 Button/Name/Yoink=납치
 Button/Tooltip/BPM_Aberration=강력한 중장갑 돌격 유닛입니다. 유닛을 뛰어넘어 이동할 수 있으며 중장갑 유닛에 큰 피해를 줍니다.
 Button/Tooltip/BPM_Arbiter=아군을 지원하고 전장을 통제하는 강력한 공중 사이오닉 유닛입니다.<n/><n/><c val="ffff80">지상 유닛 공격 가능</c>
-Button/Tooltip/BPM_ArbiterRecall=중재자가 지정한 위치의 아군 유닛들을 자신에게로 순간이동시키는 리콜 능력을 사용할 수 있게 합니다.
-Button/Tooltip/BPM_ArbiterStasisField=중재자가 대상을 정지 상태로 만들어 행동을 불능으로 만드는 스테이시스 필드 능력을 사용할 수 있게 합니다.
+Button/Tooltip/BPM_ArbiterRecall=아비터가 지정한 위치의 아군 유닛들을 자신에게로 순간이동시키는 리콜 능력을 사용할 수 있게 합니다.
+Button/Tooltip/BPM_ArbiterStasisField=아비터가 대상을 정지 상태로 만들어 행동을 불능으로 만드는 스테이시스 필드 능력을 사용할 수 있게 합니다.
 Button/Tooltip/BPM_Corsair=중장갑 공중 전투기입니다. 디스크럽션 웹을 시전하여 지상 공격을 무력화할 수 있습니다.
 Button/Tooltip/BPM_CorsairDisruptionWeb=대상 지역에 디스크럽션 웹을 생성합니다. 영역 안의 적 지상 유닛과 구조물은 공격할 수 없습니다.
 Button/Tooltip/BPM_CrucioSuppressor=공성 모드에서 아군 유닛에 주는 직격 및 방사 피해 대미지가 75% 감소합니다.<n/><n/><c val="ffff80">무기고 필요</c>
 Button/Tooltip/BPM_Defiler=마법 지원 유닛입니다. 다크 스웜과 플레이그를 사용하여 전장을 장악합니다.
-Button/Tooltip/BPM_DefilerConsume=대상 아군 생체 유닛을 처치하고 파멸충의 에너지를 50 회복합니다.
-Button/Tooltip/BPM_DefilerMound=파멸충의 능력을 연구할 수 있는 건물입니다.<n/><n/>사용 가능:<n/>- 파멸충 변태 (애벌레)
+Button/Tooltip/BPM_DefilerConsume=대상 아군 생체 유닛을 처치하고 디파일러의 에너지를 50 회복합니다.
+Button/Tooltip/BPM_DefilerMound=디파일러의 능력을 연구할 수 있는 건물입니다.<n/><n/>사용 가능:<n/>- 디파일러 변태 (애벌레)
 Button/Tooltip/BPM_Dragoon=아이어 프로토스의 원거리 돌격 유닛입니다. 중장갑 대상에게 안정적인 화력을 제공합니다.<n/><n/><c val="ffff80">지상 유닛 공격 가능</c>
 Button/Tooltip/BPM_DragoonRange=드라군의 사거리를 1만큼 증가시킵니다.
 Button/Tooltip/BPM_Energizer=아군을 강화하고 동력망을 투영할 수 있는 지원 유닛입니다.<n/><n/><c val="ffff80">지상 및 공중 유닛 공격 가능</c>
@@ -134,10 +134,10 @@ Button/Tooltip/BPM_ReaverDamage=리버의 갑충탄 공격력을 25만큼 증가
 Button/Tooltip/BPM_ReaverHangar=리버가 장전할 수 있는 최대 갑충탄 수를 5만큼 증가시킵니다.
 Button/Tooltip/BPM_RepairDroneHeal=손상된 아군 기계 유닛 및 건물의 체력을 수리합니다.
 Button/Tooltip/BPM_ResearchAberrationSpeed=변형체의 이동 속도를 증가시킵니다. (3.5 → 4.13)
-Button/Tooltip/BPM_ResearchCorsairDisruptionWeb=해적선이 디스크럽션 웹을 시전할 수 있게 합니다. 디스크럽션 웹 영역 안의 적 지상 유닛과 구조물은 공격할 수 없게 됩니다.
-Button/Tooltip/BPM_ResearchDefilerConsume=파멸충이 아군 저그 유닛을 흡수하여 에너지를 50 회복할 수 있게 합니다.
-Button/Tooltip/BPM_ResearchDefilerEnergy=파멸충의 초기 에너지가 25 증가하고 최대 에너지가 50 증가합니다.
-Button/Tooltip/BPM_ResearchDefilerPlague=파멸충이 플레이그를 시전할 수 있게 합니다. 대상 지역의 적 유닛과 구조물에 지속 피해를 입힙니다.
+Button/Tooltip/BPM_ResearchCorsairDisruptionWeb=커세어이 디스크럽션 웹을 시전할 수 있게 합니다. 디스크럽션 웹 영역 안의 적 지상 유닛과 구조물은 공격할 수 없게 됩니다.
+Button/Tooltip/BPM_ResearchDefilerConsume=디파일러이 아군 저그 유닛을 흡수하여 에너지를 50 회복할 수 있게 합니다.
+Button/Tooltip/BPM_ResearchDefilerEnergy=디파일러의 초기 에너지가 25 증가하고 최대 에너지가 50 증가합니다.
+Button/Tooltip/BPM_ResearchDefilerPlague=디파일러이 플레이그를 시전할 수 있게 합니다. 대상 지역의 적 유닛과 구조물에 지속 피해를 입힙니다.
 Button/Tooltip/BPM_ResearchEnergizerPhasingMode=동력기가 위상 모드를 활성화할 수 있게 합니다.
 Button/Tooltip/BPM_ResearchEnergizerShields=동력기의 최대 보호막을 40 증가시킵니다. (40 → 80)
 Button/Tooltip/BPM_ResearchRavenFireControlNetwork=밤까마귀가 통합 화력 관제망을 사용할 수 있게 합니다.
@@ -154,7 +154,7 @@ Button/Tooltip/BPM_ScoutSpeed=스카웃의 이동 속도를 33% 증가시킵니�
 Button/Tooltip/BPM_TerranInfantryHeavyArmor=파이어뱃과 불곰의 체력을 25 향상시키고 중장갑으로 변경시킵니다.
 Button/Tooltip/BPM_TerrorzorCarapace=티라노조르의 장갑을 1 증가시킵니다.<n/><n/><c val="ffff80">울트라리스크 동굴 필요</c>
 Button/Tooltip/BPM_Tyrannozor=원시 저그의 거대 지상 괴수입니다. 지상과 공중의 적을 공격하며 강력한 체력과 공격력을 지닙니다.
-Button/Tooltip/BPM_WarHoundTornadoMissile=투견이 중장갑 유닛에 추가 피해를 주는 폭주 미사일 능력을 사용할 수 있게 합니다.
+Button/Tooltip/BPM_WarHoundTornadoMissile=투견이 지상 기계 또는 중장갑 유닛을 공격할 때 폭주 미사일로 추가 피해를 줄 수 있게 합니다.
 Button/Tooltip/BPM_WarpInAdept=경장갑 유닛에 강력한 원거리 전사입니다.<n/><n/><c val="ffff80">지상 유닛 공격 가능</c>
 Button/Tooltip/BPM_WarpInEnergizer=동력기를 차원 소환합니다.<n/><n/><c val="ffff80">지상 및 공중 유닛 공격 가능</c>
 Button/Tooltip/BPM_Wraith=기동력이 뛰어난 공중 전투기입니다. 정밀 타격에 능하며 은폐를 사용할 수 있습니다.<n/><n/><c val="ffff80">지상 및 공중 유닛 공격 가능</c>
@@ -245,9 +245,9 @@ Upgrade/Name/BPM_FirebatNapalmAmmo=네이팜 탄창
 Upgrade/Name/BPM_GoliathRange=카론 증폭기
 Upgrade/Name/BPM_MarauderShatterShells=분쇄탄
 Upgrade/Name/BPM_Pick_Aberration=변형체 선택
-Upgrade/Name/BPM_Pick_Arbiter=중재자 선택
-Upgrade/Name/BPM_Pick_Corsair=해적선 선택
-Upgrade/Name/BPM_Pick_Defiler=파멸충 선택
+Upgrade/Name/BPM_Pick_Arbiter=아비터 선택
+Upgrade/Name/BPM_Pick_Corsair=커세어 선택
+Upgrade/Name/BPM_Pick_Defiler=디파일러 선택
 Upgrade/Name/BPM_Pick_Dragoon=드라군 선택
 Upgrade/Name/BPM_Pick_Firebat=파이어뱃 선택
 Upgrade/Name/BPM_Pick_Goliath=골리앗 선택

@@ -86,7 +86,7 @@ export function applyKitPose(model: Object3D, kit: Kit, pose: Pose, hatchesOpen 
   }
   solveKinematics(model, kit);
   for (const hatch of kit.inspection?.hatches ?? []) {
-    const node = model.getObjectByName(hatch.node);
+    const node = nodes.get(hatch.node);
     if (node) {
       const lift=kit.kinematics?.profile === "split-v6" ? node.position.y-hatch.closed.position[1] : 0;
       setTransform(node, hatchesOpen ? hatch.open : hatch.closed);
@@ -94,12 +94,12 @@ export function applyKitPose(model: Object3D, kit: Kit, pose: Pose, hatchesOpen 
     }
   }
   for (const name of kit.inspection?.coverDetails ?? []) {
-    const node = model.getObjectByName(name);
+    const node = nodes.get(name);
     if (node) node.visible = !cutaway;
   }
   // Assembly visibility is assigned by the caller before applying inspection.
   if (cutaway) for (const name of kit.inspection?.coverGroups ?? []) {
-    const node = model.getObjectByName(name);
+    const node = nodes.get(name);
     if (node) node.visible = false;
   }
 }

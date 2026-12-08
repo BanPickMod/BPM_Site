@@ -48,6 +48,20 @@ export function prepareStep(p:Snapshot,kit:Kit,step:AssemblyStep,action:'cut'|'s
   }
   return {...p,assembly};
 }
+/** Unprepared parts sharing this step's label, so repeated parts can be cleaned up in one batch. */
+export function sameShape(p:Snapshot,kit:Kit,step:AssemblyStep) {
+  return assemblyPlan(kit,p.mode).filter(s=>s.id!==step.id&&s.name.en===step.name.en&&!stepDone(p,s)&&!prepared(p,kit,s));
+}
+export function prepareSame(p:Snapshot,kit:Kit,step:AssemblyStep):Snapshot {
+  if(p.mode!=='expert'||p.pose!=='tank')return p;
+  const peers=sameShape(p,kit,step);if(!peers.length)return p;
+  const assembly=structuredClone(p.assembly),sanded=new Set(assembly.sanded);
+  for(const peer of peers)for(const id of peer.details) {
+    assembly.gates[id]=(1<<gateCount(kit.details!.find(d=>d.id===id)!.label))-1;sanded.add(id);
+  }
+  assembly.sanded=[...sanded];
+  return {...p,assembly};
+}
 export function prepared(p:Snapshot,kit:Kit,step:AssemblyStep) {
   if(p.mode==='normal')return true;
   return step.details.every(id=>{const d=kit.details!.find(d=>d.id===id)!;return (p.assembly.gates[id]??0)===(1<<gateCount(d.label))-1&&(p.mode!=='expert'||p.assembly.sanded.includes(id));});

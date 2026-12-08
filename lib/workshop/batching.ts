@@ -21,8 +21,10 @@ export function batchStaticParts(groups: Object3D[]) {
     }
   }
   const inverse = new Matrix4(), transform = new Matrix4();
-  function update(excluded = new Set<Mesh>(), hidden = new Set<Mesh>()) {
+  /** `only` limits a per-frame refresh to the groups that moved; their bounds barely change. */
+  function update(excluded = new Set<Mesh>(), hidden = new Set<Mesh>(), only?: Set<Object3D>) {
     for (const { mesh, sources, group } of batches) {
+      if (only && !only.has(group)) continue;
       inverse.copy(group.matrixWorld).invert();
       sources.forEach((source, i) => {
         source.visible=excluded.has(source)&&!hidden.has(source);
@@ -35,7 +37,7 @@ export function batchStaticParts(groups: Object3D[]) {
         mesh.setMatrixAt(i, transform);
       });
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingBox(); mesh.computeBoundingSphere();
+      if (!only) { mesh.computeBoundingBox(); mesh.computeBoundingSphere(); }
     }
   }
   groups.forEach(group => group.updateWorldMatrix(true, true));

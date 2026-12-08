@@ -1,17 +1,21 @@
 import {Box3,Box3Helper,Group,Matrix4,Mesh,MeshStandardMaterial,Object3D,Euler,Vector3} from 'three';
 import type {Kit,Snapshot} from './project.ts';
+import {rigNodes} from './kinematics.ts';
 import {assemblyPlan,stepDone,EMPTY_PLACEMENT,type Placement} from './assembly.ts';
 
 export function applyAssemblyVisibility(model:Object3D,kit:Kit,p:Snapshot,selected:string,exploded=false,cutaway=false) {
   const installed=new Set(p.assembly.installed),done=new Set(p.assembled);
+  // This runs on every frame of a transformation: searching the tree by name per detail is far too slow.
+  const nodes=rigNodes(model),covers=new Set(cutaway?kit.inspection?.coverDetails:[]);
+  const groups=new Map<string,NonNullable<Kit['details']>>();
+  for(const d of kit.details??[]){const list=groups.get(d.group);if(list)list.push(d);else groups.set(d.group,[d]);}
   for(const part of kit.parts) {
     const ghost=p.mode==='normal'&&part.id===selected&&!done.has(part.id)&&!exploded;
     const any=part.detailIds?.some(id=>installed.has(id));
-    const node=model.getObjectByName(part.node)!;
+    const node=nodes.get(part.node)!;
     node.visible=(done.has(part.id)||!!any||ghost||exploded)&&!(cutaway&&kit.inspection?.coverGroups.includes(node.name));
-    for(const d of (kit.details??[]).filter(d=>d.group===part.id)) {
-      const detail=model.getObjectByName(d.node)!;
-      detail.visible=(installed.has(d.id)||ghost||exploded)&&!(cutaway&&kit.inspection?.coverDetails.includes(d.node));
+    for(const d of groups.get(part.id)??[]) {
+      nodes.get(d.node)!.visible=(installed.has(d.id)||ghost||exploded)&&!covers.has(d.node);
     }
   }
 }
@@ -37,7 +41,7 @@ export function createAssemblyPreview(scene:Object3D,model:Object3D,kit:Kit) {
       if(key!==next) {
         key=next;preview.clear();guide.clear();bounds.makeEmpty();model.updateMatrixWorld(true);
         const sources:Mesh[]=[];
-        for(const detail of loose)model.getObjectByName(detail)?.traverse(o=>{if(o instanceof Mesh&&!o.userData.workshopDecal){sources.push(o);bounds.union(new Box3().setFromObject(o));}});
+        for(const detail of loose)model.getObjectByName(detail)?.traverse(o=>{if(o instanceof Mesh&&!o.userData.workshopDecal&&!o.userData.workshopPaint){sources.push(o);bounds.union(new Box3().setFromObject(o));}});
         bounds.getCenter(center);
         for(const source of sources)for(const [parent,material] of [[preview,amber],[guide,cyan]] as const) {
           const mesh=new Mesh(source.geometry,material);mesh.matrixAutoUpdate=false;

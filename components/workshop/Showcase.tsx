@@ -28,7 +28,7 @@ function savePhoto(source:string,title:string,subtitle:string,onFail:()=>void) {
 }
 
 /** Exhibition controls laid over the stage: nameplate, backdrop, turntable and photo. */
-export function Showcase({show,subtitle,lang,siege,busy,onShow,onPose,capture,onExit,onFail}:{show:Show;subtitle:string;lang:string;siege:boolean;busy:boolean;onShow:(s:Show)=>void;onPose:()=>void;capture:()=>string|undefined;onExit:()=>void;onFail:()=>void}) {
+export function Showcase({show,subtitle,lang,siege,busy,onShow,onPose,capture,onExit,onFail,drive,onDrive,onFire,onTurret,audible,onSound}:{onTurret:(direction:number)=>void;audible:boolean;onSound:()=>void;drive:boolean;onDrive:()=>void;onFire:()=>void;show:Show;subtitle:string;lang:string;siege:boolean;busy:boolean;onShow:(s:Show)=>void;onPose:()=>void;capture:()=>string|undefined;onExit:()=>void;onFail:()=>void}) {
   const t=(ko:string,en:string)=>lang==='ko'?ko:en;
   const fallback=t('나의 크루시오','My Crucio');
   const [title,setTitle]=useState(()=>{try { return localStorage.getItem('bpm.workshop.title')??''; } catch { return ''; }});
@@ -43,6 +43,11 @@ export function Showcase({show,subtitle,lang,siege,busy,onShow,onPose,capture,on
       <div className={styles.group}>
         <button aria-pressed={show.spin} onClick={()=>onShow({...show,spin:!show.spin})}>{t('자동 회전','Turntable')}</button>
         <button disabled={busy} onClick={onPose}>{siege?t('전차 모드','Tank mode'):t('공성 모드','Siege mode')}</button>
+        <button disabled={busy||siege} aria-pressed={drive} onClick={onDrive}>{drive?t('주행 정지','Stop'):t('주행','Drive')}</button>
+        <button disabled={busy} onClick={onFire}>{t('발사','Fire')}</button>
+        <button disabled={busy} aria-label={t('포탑 왼쪽으로','Turret left')} onClick={()=>onTurret(1)}>{t('포탑 ◀','Turret ◀')}</button>
+        <button disabled={busy} aria-label={t('포탑 오른쪽으로','Turret right')} onClick={()=>onTurret(-1)}>{t('포탑 ▶','Turret ▶')}</button>
+        <button aria-pressed={audible} onClick={onSound}>{audible?t('소리 켬','Sound on'):t('소리 끔','Sound off')}</button>
       </div>
       <div className={styles.group}>
         <button className={styles.primary} onClick={()=>{const source=capture();if(source)savePhoto(source,title.trim()||fallback,subtitle,onFail);else onFail();}}>{t('사진 저장','Save photo')}</button>

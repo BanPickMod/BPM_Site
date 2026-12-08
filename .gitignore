@@ -54,3 +54,6 @@ uploader/releases/
 # python
 __pycache__/
 *.pyc
+
+# Blender's automatic source backups; the .blend master is retained.
+/content/workshop/*.blend[0-9]*

@@ -7,7 +7,7 @@ import {CLEAN_WEATHERING} from './weathering-state.ts';
 
 /** Shared by the viewer and GLB contract tests; source stays immutable. */
 export function applySurface(material: MeshStandardMaterial, source: MeshStandardMaterial, project: Snapshot, part: string, slot: string, detail?:string) {
-  const flags = () => [!!material.map,!!material.normalMap,!!material.roughnessMap,!!material.emissiveMap,material.vertexColors].join(":");
+  const flags = () => [!!material.map,!!material.normalMap,!!material.roughnessMap,!!material.emissiveMap,material.vertexColors,material.transparent].join(":");
   const before = flags();
   material.copy(source);
   const expert = project.mode === "expert";
@@ -30,6 +30,11 @@ export function applySurface(material: MeshStandardMaterial, source: MeshStandar
   if (override) material.color.set(override);
   const effects=(detail ? project.customization.weathering[`${project.mode}:${detail}:${slot}`] : undefined)??project.customization.weathering[`${project.mode}:${part}:${slot}`];
   applyWeathering(material,['light','indicator','marking','warning','upholstery'].includes(slot)?CLEAN_WEATHERING:effects);
+  if (finish?.emissive !== undefined) {
+    if (finish.emissive > 0) { material.emissive.copy(material.color); material.emissiveMap=null; }
+    material.emissiveIntensity=finish.emissive;
+  }
+  if (finish?.clear) { material.transparent=true; material.opacity=.38; material.depthWrite=false; }
   if (flags()!==before) material.needsUpdate=true;
   return !["marking","warning"].includes(slot) || (finish?.decals ?? true);
 }

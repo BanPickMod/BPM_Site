@@ -10,10 +10,11 @@ export function CustomizationPanel({kit,project,disabled,lang,onChange,captureCo
   const [preset,setPreset]=useState(()=>[...PRESETS,...project.customization.savedThemes].some(p=>p.id===activePreset)?activePreset:'dominion'),[name,setName]=useState(''),[selected,setSelected]=useState('');
   const [draft,setDraft]=useState<Omit<Decal,'id'|'mode'>>({target:'hatch',kind:'number',text:'54',color:'#ede8da',x:0,y:0,size:1,rotation:0});
   const list=project.customization.decals.filter(d=>d.mode===project.mode),existing=list.find(d=>d.id===selected);
-  const canPlace=project.assembled.includes(DECAL_TARGETS.find(t=>t.id===draft.target)!.group);
+  const canPlace=draft.target==='surface'?!!draft.anchor&&project.assembly.installed.includes(draft.anchor.detail):project.assembled.includes(DECAL_TARGETS.find(t=>t.id===draft.target)?.group??'');
   function update(decals:Decal[]) {onChange({...project,customization:{...project.customization,decals}});}
   function apply() {
     const d={...draft,id:existing?.id??crypto.randomUUID(),mode:project.mode};
+    if(d.target!=='surface'){delete d.anchor;delete d.surfaceSize;}
     update(existing?project.customization.decals.map(v=>v.id===existing.id?d:v):[...project.customization.decals,d]);
     setSelected(d.id);
   }
@@ -28,8 +29,8 @@ export function CustomizationPanel({kit,project,disabled,lang,onChange,captureCo
       {project.customization.savedThemes.some(p=>p.id===preset)&&<button onClick={()=>{onChange({...project,customization:{...project.customization,savedThemes:project.customization.savedThemes.filter(t=>t.id!==preset)}});setPreset('dominion');}}>{t('선택한 사용자 테마 삭제','Delete selected saved theme')}</button>}
     </fieldset>
     <fieldset disabled={disabled}><legend>{t('문양·데칼','Markings & decals')}</legend>
-      <label>{t('편집할 데칼','Decal to edit')}<select value={existing?.id??''} onChange={e=>{setSelected(e.target.value);const d=list.find(d=>d.id===e.target.value);if(d)setDraft({...d});}}><option value="">{t('새 데칼','New decal')}</option>{list.map((d,i)=><option key={d.id} value={d.id}>{i+1}. {kindNames[d.kind]} · {lang==='ko'?DECAL_TARGETS.find(t=>t.id===d.target)?.ko:DECAL_TARGETS.find(t=>t.id===d.target)?.en}</option>)}</select></label>
-      <label>{t('부착 위치','Attachment surface')}<select value={draft.target} onChange={e=>setDraft({...draft,target:e.target.value})}>{DECAL_TARGETS.map(t=><option key={t.id} value={t.id}>{lang==='ko'?t.ko:t.en}</option>)}</select></label>
+      <label>{t('편집할 데칼','Decal to edit')}<select value={existing?.id??''} onChange={e=>{setSelected(e.target.value);const d=list.find(d=>d.id===e.target.value);if(d)setDraft({...d});}}><option value="">{t('새 데칼','New decal')}</option>{list.map((d,i)=><option key={d.id} value={d.id}>{i+1}. {kindNames[d.kind]} · {d.anchor?t('3D \uD45C\uBA74','3D surface'):lang==='ko'?DECAL_TARGETS.find(t=>t.id===d.target)?.ko:DECAL_TARGETS.find(t=>t.id===d.target)?.en}</option>)}</select></label>
+      <label>{t('부착 위치','Attachment surface')}<select value={draft.target} onChange={e=>setDraft({...draft,target:e.target.value})}>{draft.anchor&&<option value="surface">{t('3D \uD45C\uBA74','3D surface')}</option>}{DECAL_TARGETS.map(t=><option key={t.id} value={t.id}>{lang==='ko'?t.ko:t.en}</option>)}</select></label>
       <label>{t('문양 종류','Marking type')}<select value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as Decal['kind']})}>{DECAL_KINDS.map(k=><option key={k} value={k}>{kindNames[k]}</option>)}</select></label>
       {draft.kind==='number'&&<label>{t('차량 번호·문자 (영문/숫자 12자)','Number / text (12 Latin characters)')}<input maxLength={12} value={draft.text} onChange={e=>setDraft({...draft,text:e.target.value.replace(/[^A-Za-z0-9 -]/g,'')})}/></label>}
       <label>{t('데칼 색상','Decal color')}<input type="color" value={draft.color} onChange={e=>setDraft({...draft,color:e.target.value})}/></label>

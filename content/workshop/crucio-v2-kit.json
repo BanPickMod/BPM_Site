@@ -1,0 +1,2330 @@
+{
+  "kitId": "terran.crucio.fan.v1",
+  "assetVersion": 2,
+  "compatibleAssetVersions": [
+    1
+  ],
+  "asset": "/workshop/crucio/crucio-v2.glb",
+  "parts": [
+    {
+      "id": "A01",
+      "node": "A01",
+      "name": {
+        "ko": "하부 섀시",
+        "en": "Lower chassis"
+      },
+      "dependsOn": [],
+      "slots": [
+        "dark",
+        "steel"
+      ],
+      "detailIds": [
+        "A01_01",
+        "A01_02",
+        "A01_03",
+        "A01_04",
+        "A01_05",
+        "A01_06"
+      ]
+    },
+    {
+      "id": "A02",
+      "node": "A02",
+      "name": {
+        "ko": "차체 프레임",
+        "en": "Chassis frame"
+      },
+      "dependsOn": [
+        "A01"
+      ],
+      "slots": [
+        "dark",
+        "steel",
+        "accent"
+      ],
+      "detailIds": [
+        "A02_01",
+        "A02_02",
+        "A02_03",
+        "A02_04",
+        "A02_05",
+        "A02_06",
+        "A02_07",
+        "A02_08"
+      ]
+    },
+    {
+      "id": "B01",
+      "node": "B01",
+      "name": {
+        "ko": "좌전방 궤도",
+        "en": "Front left track"
+      },
+      "dependsOn": [
+        "A01"
+      ],
+      "slots": [
+        "dark",
+        "steel",
+        "accent"
+      ],
+      "detailIds": [
+        "B01_01",
+        "B01_02",
+        "B01_03",
+        "B01_04",
+        "B01_05",
+        "B01_06",
+        "B01_07",
+        "B01_08",
+        "B01_09",
+        "B01_10",
+        "B01_11",
+        "B01_12",
+        "B01_13",
+        "B01_14",
+        "B01_15"
+      ],
+      "symmetry": "B02"
+    },
+    {
+      "id": "C01",
+      "node": "C01",
+      "name": {
+        "ko": "좌전방 궤도 장갑",
+        "en": "Front left track armor"
+      },
+      "dependsOn": [
+        "B01"
+      ],
+      "slots": [
+        "dark",
+        "armor",
+        "steel",
+        "light"
+      ],
+      "detailIds": [
+        "C01_01",
+        "C01_02",
+        "C01_03",
+        "C01_04",
+        "C01_05",
+        "C01_06",
+        "C01_07",
+        "C01_08"
+      ],
+      "symmetry": "C02"
+    },
+    {
+      "id": "B02",
+      "node": "B02",
+      "name": {
+        "ko": "우전방 궤도",
+        "en": "Front right track"
+      },
+      "dependsOn": [
+        "A01"
+      ],
+      "slots": [
+        "dark",
+        "steel",
+        "accent"
+      ],
+      "detailIds": [
+        "B02_01",
+        "B02_02",
+        "B02_03",
+        "B02_04",
+        "B02_05",
+        "B02_06",
+        "B02_07",
+        "B02_08",
+        "B02_09",
+        "B02_10",
+        "B02_11",
+        "B02_12",
+        "B02_13",
+        "B02_14",
+        "B02_15"
+      ],
+      "symmetry": "B01"
+    },
+    {
+      "id": "C02",
+      "node": "C02",
+      "name": {
+        "ko": "우전방 궤도 장갑",
+        "en": "Front right track armor"
+      },
+      "dependsOn": [
+        "B02"
+      ],
+      "slots": [
+        "dark",
+        "armor",
+        "steel",
+        "light"
+      ],
+      "detailIds": [
+        "C02_01",
+        "C02_02",
+        "C02_03",
+        "C02_04",
+        "C02_05",
+        "C02_06",
+        "C02_07",
+        "C02_08"
+      ],
+      "symmetry": "C01"
+    },
+    {
+      "id": "B03",
+      "node": "B03",
+      "name": {
+        "ko": "좌후방 궤도",
+        "en": "Rear left track"
+      },
+      "dependsOn": [
+        "A01"
+      ],
+      "slots": [
+        "dark",
+        "steel",
+        "accent"
+      ],
+      "detailIds": [
+        "B03_01",
+        "B03_02",
+        "B03_03",
+        "B03_04",
+        "B03_05",
+        "B03_06",
+        "B03_07",
+        "B03_08",
+        "B03_09",
+        "B03_10",
+        "B03_11",
+        "B03_12",
+        "B03_13",
+        "B03_14",
+        "B03_15"
+      ],
+      "symmetry": "B04"
+    },
+    {
+      "id": "C03",
+      "node": "C03",
+      "name": {
+        "ko": "좌후방 궤도 장갑",
+        "en": "Rear left track armor"
+      },
+      "dependsOn": [
+        "B03"
+      ],
+      "slots": [
+        "dark",
+        "armor",
+        "steel",
+        "light"
+      ],
+      "detailIds": [
+        "C03_01",
+        "C03_02",
+        "C03_03",
+        "C03_04",
+        "C03_05",
+        "C03_06",
+        "C03_07",
+        "C03_08"
+      ],
+      "symmetry": "C04"
+    },
+    {
+      "id": "B04",
+      "node": "B04",
+      "name": {
+        "ko": "우후방 궤도",
+        "en": "Rear right track"
+      },
+      "dependsOn": [
+        "A01"
+      ],
+      "slots": [
+        "dark",
+        "steel",
+        "accent"
+      ],
+      "detailIds": [
+        "B04_01",
+        "B04_02",
+        "B04_03",
+        "B04_04",
+        "B04_05",
+        "B04_06",
+        "B04_07",
+        "B04_08",
+        "B04_09",
+        "B04_10",
+        "B04_11",
+        "B04_12",
+        "B04_13",
+        "B04_14",
+        "B04_15"
+      ],
+      "symmetry": "B03"
+    },
+    {
+      "id": "C04",
+      "node": "C04",
+      "name": {
+        "ko": "우후방 궤도 장갑",
+        "en": "Rear right track armor"
+      },
+      "dependsOn": [
+        "B04"
+      ],
+      "slots": [
+        "dark",
+        "armor",
+        "steel",
+        "light"
+      ],
+      "detailIds": [
+        "C04_01",
+        "C04_02",
+        "C04_03",
+        "C04_04",
+        "C04_05",
+        "C04_06",
+        "C04_07",
+        "C04_08"
+      ],
+      "symmetry": "C03"
+    },
+    {
+      "id": "C05",
+      "node": "C05",
+      "name": {
+        "ko": "전면 경사 장갑",
+        "en": "Sloped glacis"
+      },
+      "dependsOn": [
+        "A02"
+      ],
+      "slots": [
+        "armor",
+        "steel",
+        "dark",
+        "light"
+      ],
+      "detailIds": [
+        "C05_01",
+        "C05_02",
+        "C05_03",
+        "C05_04",
+        "C05_05"
+      ]
+    },
+    {
+      "id": "C06",
+      "node": "C06",
+      "name": {
+        "ko": "후면 엔진 커버",
+        "en": "Engine cover"
+      },
+      "dependsOn": [
+        "A02"
+      ],
+      "slots": [
+        "armor",
+        "dark",
+        "steel"
+      ],
+      "detailIds": [
+        "C06_01",
+        "C06_02",
+        "C06_03",
+        "C06_04"
+      ]
+    },
+    {
+      "id": "D01",
+      "node": "D01",
+      "name": {
+        "ko": "포탑 회전 베이스",
+        "en": "Turret bearing"
+      },
+      "dependsOn": [
+        "A02"
+      ],
+      "slots": [
+        "dark",
+        "steel"
+      ],
+      "detailIds": [
+        "D01_01",
+        "D01_02",
+        "D01_03"
+      ]
+    },
+    {
+      "id": "D02",
+      "node": "D02",
+      "name": {
+        "ko": "포탑 본체",
+        "en": "Turret housing"
+      },
+      "dependsOn": [
+        "D01"
+      ],
+      "slots": [
+        "dark",
+        "armor",
+        "light",
+        "steel"
+      ],
+      "detailIds": [
+        "D02_01",
+        "D02_02",
+        "D02_03",
+        "D02_04",
+        "D02_05",
+        "D02_06",
+        "D02_07",
+        "D02_08"
+      ]
+    },
+    {
+      "id": "D03",
+      "node": "D03",
+      "name": {
+        "ko": "포신 요동축",
+        "en": "Gun cradle"
+      },
+      "dependsOn": [
+        "D02"
+      ],
+      "slots": [
+        "armor",
+        "steel",
+        "dark"
+      ],
+      "detailIds": [
+        "D03_01",
+        "D03_02",
+        "D03_03",
+        "D03_04"
+      ]
+    },
+    {
+      "id": "D04",
+      "node": "D04",
+      "name": {
+        "ko": "좌측 포신",
+        "en": "Left barrel"
+      },
+      "dependsOn": [
+        "D03"
+      ],
+      "slots": [
+        "steel",
+        "armor",
+        "dark",
+        "light"
+      ],
+      "detailIds": [
+        "D04_01",
+        "D04_02",
+        "D04_03",
+        "D04_04",
+        "D04_05"
+      ],
+      "symmetry": "D05"
+    },
+    {
+      "id": "D05",
+      "node": "D05",
+      "name": {
+        "ko": "우측 포신",
+        "en": "Right barrel"
+      },
+      "dependsOn": [
+        "D03"
+      ],
+      "slots": [
+        "steel",
+        "armor",
+        "dark",
+        "light"
+      ],
+      "detailIds": [
+        "D05_01",
+        "D05_02",
+        "D05_03",
+        "D05_04",
+        "D05_05"
+      ],
+      "symmetry": "D04"
+    },
+    {
+      "id": "E01",
+      "node": "E01",
+      "name": {
+        "ko": "좌측 공성 지지대",
+        "en": "Left siege braces"
+      },
+      "dependsOn": [
+        "A01"
+      ],
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ],
+      "detailIds": [
+        "E01_01",
+        "E01_02",
+        "E01_03",
+        "E01_04",
+        "E01_05",
+        "E01_06",
+        "E01_07",
+        "E01_08"
+      ],
+      "symmetry": "E02"
+    },
+    {
+      "id": "E02",
+      "node": "E02",
+      "name": {
+        "ko": "우측 공성 지지대",
+        "en": "Right siege braces"
+      },
+      "dependsOn": [
+        "A01"
+      ],
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ],
+      "detailIds": [
+        "E02_01",
+        "E02_02",
+        "E02_03",
+        "E02_04",
+        "E02_05",
+        "E02_06",
+        "E02_07",
+        "E02_08"
+      ],
+      "symmetry": "E01"
+    },
+    {
+      "id": "F01",
+      "node": "F01",
+      "name": {
+        "ko": "후방 배기 모듈",
+        "en": "Exhaust module"
+      },
+      "dependsOn": [
+        "C06"
+      ],
+      "slots": [
+        "dark",
+        "steel"
+      ],
+      "detailIds": [
+        "F01_01",
+        "F01_02",
+        "F01_03",
+        "F01_04"
+      ]
+    },
+    {
+      "id": "F02",
+      "node": "F02",
+      "name": {
+        "ko": "상부 센서",
+        "en": "Sensor hatch"
+      },
+      "dependsOn": [
+        "D02"
+      ],
+      "slots": [
+        "steel",
+        "dark",
+        "light"
+      ],
+      "detailIds": [
+        "F02_01",
+        "F02_02",
+        "F02_03"
+      ]
+    },
+    {
+      "id": "F03",
+      "node": "F03",
+      "name": {
+        "ko": "안테나",
+        "en": "Antenna"
+      },
+      "dependsOn": [
+        "D02"
+      ],
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ],
+      "detailIds": [
+        "F03_01",
+        "F03_02"
+      ]
+    }
+  ],
+  "details": [
+    {
+      "id": "A01_01",
+      "node": "A01_01",
+      "group": "A01",
+      "label": "keel tub",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "A01_02",
+      "node": "A01_02",
+      "group": "A01",
+      "label": "longitudinal frame rail",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "A01_03",
+      "node": "A01_03",
+      "group": "A01",
+      "label": "longitudinal frame rail",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "A01_04",
+      "node": "A01_04",
+      "group": "A01",
+      "label": "suspension crossmember",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "A01_05",
+      "node": "A01_05",
+      "group": "A01",
+      "label": "suspension crossmember",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "A01_06",
+      "node": "A01_06",
+      "group": "A01",
+      "label": "suspension crossmember",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "A02_01",
+      "node": "A02_01",
+      "group": "A02",
+      "label": "upper deck",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "A02_02",
+      "node": "A02_02",
+      "group": "A02",
+      "label": "engine block",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "A02_03",
+      "node": "A02_03",
+      "group": "A02",
+      "label": "power cell",
+      "slots": [
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "A02_04",
+      "node": "A02_04",
+      "group": "A02",
+      "label": "bulkhead",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "A02_05",
+      "node": "A02_05",
+      "group": "A02",
+      "label": "bulkhead",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "A02_06",
+      "node": "A02_06",
+      "group": "A02",
+      "label": "turret coupling flange",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "A02_07",
+      "node": "A02_07",
+      "group": "A02",
+      "label": "equipment pack",
+      "slots": [
+        "accent",
+        "dark"
+      ]
+    },
+    {
+      "id": "A02_08",
+      "node": "A02_08",
+      "group": "A02",
+      "label": "equipment pack",
+      "slots": [
+        "accent",
+        "dark"
+      ]
+    },
+    {
+      "id": "B01_01",
+      "node": "B01_01",
+      "group": "B01",
+      "label": "inner suspension cage",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "B01_02",
+      "node": "B01_02",
+      "group": "B01",
+      "label": "outer wheel cheek",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B01_03",
+      "node": "B01_03",
+      "group": "B01",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B01_04",
+      "node": "B01_04",
+      "group": "B01",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B01_05",
+      "node": "B01_05",
+      "group": "B01",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B01_06",
+      "node": "B01_06",
+      "group": "B01",
+      "label": "idler sprocket",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B01_07",
+      "node": "B01_07",
+      "group": "B01",
+      "label": "idler sprocket",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B01_08",
+      "node": "B01_08",
+      "group": "B01",
+      "label": "lower belt run",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "B01_09",
+      "node": "B01_09",
+      "group": "B01",
+      "label": "upper belt run",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "B01_10",
+      "node": "B01_10",
+      "group": "B01",
+      "label": "curved belt run",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B01_11",
+      "node": "B01_11",
+      "group": "B01",
+      "label": "curved belt run",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B01_12",
+      "node": "B01_12",
+      "group": "B01",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B01_13",
+      "node": "B01_13",
+      "group": "B01",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B01_14",
+      "node": "B01_14",
+      "group": "B01",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B01_15",
+      "node": "B01_15",
+      "group": "B01",
+      "label": "telescoping carrier arm",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "C01_01",
+      "node": "C01_01",
+      "group": "C01",
+      "label": "fender underframe",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "C01_02",
+      "node": "C01_02",
+      "group": "C01",
+      "label": "sloped crown shell",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "C01_03",
+      "node": "C01_03",
+      "group": "C01",
+      "label": "outer skirt",
+      "slots": [
+        "armor",
+        "steel"
+      ]
+    },
+    {
+      "id": "C01_04",
+      "node": "C01_04",
+      "group": "C01",
+      "label": "front bumper",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "C01_05",
+      "node": "C01_05",
+      "group": "C01",
+      "label": "rear bumper",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "C01_06",
+      "node": "C01_06",
+      "group": "C01",
+      "label": "marker lamp",
+      "slots": [
+        "dark",
+        "light"
+      ]
+    },
+    {
+      "id": "C01_07",
+      "node": "C01_07",
+      "group": "C01",
+      "label": "cooling grille",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "C01_08",
+      "node": "C01_08",
+      "group": "C01",
+      "label": "service access panel",
+      "slots": [
+        "armor",
+        "steel"
+      ]
+    },
+    {
+      "id": "B02_01",
+      "node": "B02_01",
+      "group": "B02",
+      "label": "inner suspension cage",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "B02_02",
+      "node": "B02_02",
+      "group": "B02",
+      "label": "outer wheel cheek",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B02_03",
+      "node": "B02_03",
+      "group": "B02",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B02_04",
+      "node": "B02_04",
+      "group": "B02",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B02_05",
+      "node": "B02_05",
+      "group": "B02",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B02_06",
+      "node": "B02_06",
+      "group": "B02",
+      "label": "idler sprocket",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B02_07",
+      "node": "B02_07",
+      "group": "B02",
+      "label": "idler sprocket",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B02_08",
+      "node": "B02_08",
+      "group": "B02",
+      "label": "lower belt run",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "B02_09",
+      "node": "B02_09",
+      "group": "B02",
+      "label": "upper belt run",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "B02_10",
+      "node": "B02_10",
+      "group": "B02",
+      "label": "curved belt run",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B02_11",
+      "node": "B02_11",
+      "group": "B02",
+      "label": "curved belt run",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B02_12",
+      "node": "B02_12",
+      "group": "B02",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B02_13",
+      "node": "B02_13",
+      "group": "B02",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B02_14",
+      "node": "B02_14",
+      "group": "B02",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B02_15",
+      "node": "B02_15",
+      "group": "B02",
+      "label": "telescoping carrier arm",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "C02_01",
+      "node": "C02_01",
+      "group": "C02",
+      "label": "fender underframe",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "C02_02",
+      "node": "C02_02",
+      "group": "C02",
+      "label": "sloped crown shell",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "C02_03",
+      "node": "C02_03",
+      "group": "C02",
+      "label": "outer skirt",
+      "slots": [
+        "armor",
+        "steel"
+      ]
+    },
+    {
+      "id": "C02_04",
+      "node": "C02_04",
+      "group": "C02",
+      "label": "front bumper",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "C02_05",
+      "node": "C02_05",
+      "group": "C02",
+      "label": "rear bumper",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "C02_06",
+      "node": "C02_06",
+      "group": "C02",
+      "label": "marker lamp",
+      "slots": [
+        "dark",
+        "light"
+      ]
+    },
+    {
+      "id": "C02_07",
+      "node": "C02_07",
+      "group": "C02",
+      "label": "cooling grille",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "C02_08",
+      "node": "C02_08",
+      "group": "C02",
+      "label": "service access panel",
+      "slots": [
+        "armor",
+        "steel"
+      ]
+    },
+    {
+      "id": "B03_01",
+      "node": "B03_01",
+      "group": "B03",
+      "label": "inner suspension cage",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "B03_02",
+      "node": "B03_02",
+      "group": "B03",
+      "label": "outer wheel cheek",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B03_03",
+      "node": "B03_03",
+      "group": "B03",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B03_04",
+      "node": "B03_04",
+      "group": "B03",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B03_05",
+      "node": "B03_05",
+      "group": "B03",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B03_06",
+      "node": "B03_06",
+      "group": "B03",
+      "label": "idler sprocket",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B03_07",
+      "node": "B03_07",
+      "group": "B03",
+      "label": "idler sprocket",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B03_08",
+      "node": "B03_08",
+      "group": "B03",
+      "label": "lower belt run",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "B03_09",
+      "node": "B03_09",
+      "group": "B03",
+      "label": "upper belt run",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "B03_10",
+      "node": "B03_10",
+      "group": "B03",
+      "label": "curved belt run",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B03_11",
+      "node": "B03_11",
+      "group": "B03",
+      "label": "curved belt run",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B03_12",
+      "node": "B03_12",
+      "group": "B03",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B03_13",
+      "node": "B03_13",
+      "group": "B03",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B03_14",
+      "node": "B03_14",
+      "group": "B03",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B03_15",
+      "node": "B03_15",
+      "group": "B03",
+      "label": "telescoping carrier arm",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "C03_01",
+      "node": "C03_01",
+      "group": "C03",
+      "label": "fender underframe",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "C03_02",
+      "node": "C03_02",
+      "group": "C03",
+      "label": "sloped crown shell",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "C03_03",
+      "node": "C03_03",
+      "group": "C03",
+      "label": "outer skirt",
+      "slots": [
+        "armor",
+        "steel"
+      ]
+    },
+    {
+      "id": "C03_04",
+      "node": "C03_04",
+      "group": "C03",
+      "label": "front bumper",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "C03_05",
+      "node": "C03_05",
+      "group": "C03",
+      "label": "rear bumper",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "C03_06",
+      "node": "C03_06",
+      "group": "C03",
+      "label": "marker lamp",
+      "slots": [
+        "dark",
+        "light"
+      ]
+    },
+    {
+      "id": "C03_07",
+      "node": "C03_07",
+      "group": "C03",
+      "label": "cooling grille",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "C03_08",
+      "node": "C03_08",
+      "group": "C03",
+      "label": "service access panel",
+      "slots": [
+        "armor",
+        "steel"
+      ]
+    },
+    {
+      "id": "B04_01",
+      "node": "B04_01",
+      "group": "B04",
+      "label": "inner suspension cage",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "B04_02",
+      "node": "B04_02",
+      "group": "B04",
+      "label": "outer wheel cheek",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B04_03",
+      "node": "B04_03",
+      "group": "B04",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B04_04",
+      "node": "B04_04",
+      "group": "B04",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B04_05",
+      "node": "B04_05",
+      "group": "B04",
+      "label": "road wheel",
+      "slots": [
+        "steel",
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "B04_06",
+      "node": "B04_06",
+      "group": "B04",
+      "label": "idler sprocket",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B04_07",
+      "node": "B04_07",
+      "group": "B04",
+      "label": "idler sprocket",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B04_08",
+      "node": "B04_08",
+      "group": "B04",
+      "label": "lower belt run",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "B04_09",
+      "node": "B04_09",
+      "group": "B04",
+      "label": "upper belt run",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "B04_10",
+      "node": "B04_10",
+      "group": "B04",
+      "label": "curved belt run",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B04_11",
+      "node": "B04_11",
+      "group": "B04",
+      "label": "curved belt run",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "B04_12",
+      "node": "B04_12",
+      "group": "B04",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B04_13",
+      "node": "B04_13",
+      "group": "B04",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B04_14",
+      "node": "B04_14",
+      "group": "B04",
+      "label": "axle bearing",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "B04_15",
+      "node": "B04_15",
+      "group": "B04",
+      "label": "telescoping carrier arm",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "C04_01",
+      "node": "C04_01",
+      "group": "C04",
+      "label": "fender underframe",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "C04_02",
+      "node": "C04_02",
+      "group": "C04",
+      "label": "sloped crown shell",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "C04_03",
+      "node": "C04_03",
+      "group": "C04",
+      "label": "outer skirt",
+      "slots": [
+        "armor",
+        "steel"
+      ]
+    },
+    {
+      "id": "C04_04",
+      "node": "C04_04",
+      "group": "C04",
+      "label": "front bumper",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "C04_05",
+      "node": "C04_05",
+      "group": "C04",
+      "label": "rear bumper",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "C04_06",
+      "node": "C04_06",
+      "group": "C04",
+      "label": "marker lamp",
+      "slots": [
+        "dark",
+        "light"
+      ]
+    },
+    {
+      "id": "C04_07",
+      "node": "C04_07",
+      "group": "C04",
+      "label": "cooling grille",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "C04_08",
+      "node": "C04_08",
+      "group": "C04",
+      "label": "service access panel",
+      "slots": [
+        "armor",
+        "steel"
+      ]
+    },
+    {
+      "id": "C05_01",
+      "node": "C05_01",
+      "group": "C05",
+      "label": "glacis main shell",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "C05_02",
+      "node": "C05_02",
+      "group": "C05",
+      "label": "reinforcement rib",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "C05_03",
+      "node": "C05_03",
+      "group": "C05",
+      "label": "reinforcement rib",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "C05_04",
+      "node": "C05_04",
+      "group": "C05",
+      "label": "headlight",
+      "slots": [
+        "dark",
+        "light"
+      ]
+    },
+    {
+      "id": "C05_05",
+      "node": "C05_05",
+      "group": "C05",
+      "label": "headlight",
+      "slots": [
+        "dark",
+        "light"
+      ]
+    },
+    {
+      "id": "C06_01",
+      "node": "C06_01",
+      "group": "C06",
+      "label": "engine cowling",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "C06_02",
+      "node": "C06_02",
+      "group": "C06",
+      "label": "engine vent insert",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "C06_03",
+      "node": "C06_03",
+      "group": "C06",
+      "label": "side engine guard",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "C06_04",
+      "node": "C06_04",
+      "group": "C06",
+      "label": "side engine guard",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "D01_01",
+      "node": "D01_01",
+      "group": "D01",
+      "label": "bearing lower ring",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "D01_02",
+      "node": "D01_02",
+      "group": "D01",
+      "label": "bearing upper flange",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "D01_03",
+      "node": "D01_03",
+      "group": "D01",
+      "label": "azimuth gear",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "D02_01",
+      "node": "D02_01",
+      "group": "D02",
+      "label": "turret lower basket",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "D02_02",
+      "node": "D02_02",
+      "group": "D02",
+      "label": "sloped turret crown",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "D02_03",
+      "node": "D02_03",
+      "group": "D02",
+      "label": "turret cheek",
+      "slots": [
+        "armor",
+        "light"
+      ]
+    },
+    {
+      "id": "D02_04",
+      "node": "D02_04",
+      "group": "D02",
+      "label": "turret cheek",
+      "slots": [
+        "armor",
+        "light"
+      ]
+    },
+    {
+      "id": "D02_05",
+      "node": "D02_05",
+      "group": "D02",
+      "label": "rear bustle",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "D02_06",
+      "node": "D02_06",
+      "group": "D02",
+      "label": "rear bustle",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "D02_07",
+      "node": "D02_07",
+      "group": "D02",
+      "label": "roof hatch",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "D02_08",
+      "node": "D02_08",
+      "group": "D02",
+      "label": "front sight housing",
+      "slots": [
+        "armor",
+        "light"
+      ]
+    },
+    {
+      "id": "D03_01",
+      "node": "D03_01",
+      "group": "D03",
+      "label": "cradle saddle",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "D03_02",
+      "node": "D03_02",
+      "group": "D03",
+      "label": "trunnion shaft",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "D03_03",
+      "node": "D03_03",
+      "group": "D03",
+      "label": "shock cannon chamber",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "D03_04",
+      "node": "D03_04",
+      "group": "D03",
+      "label": "shock cannon telescopic sleeve",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "D04_01",
+      "node": "D04_01",
+      "group": "D04",
+      "label": "barrel breech",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "D04_02",
+      "node": "D04_02",
+      "group": "D04",
+      "label": "tapered barrel shroud",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "D04_03",
+      "node": "D04_03",
+      "group": "D04",
+      "label": "vented thermal rail",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "D04_04",
+      "node": "D04_04",
+      "group": "D04",
+      "label": "barrel energy conduit",
+      "slots": [
+        "light"
+      ]
+    },
+    {
+      "id": "D04_05",
+      "node": "D04_05",
+      "group": "D04",
+      "label": "bored muzzle brake",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "D05_01",
+      "node": "D05_01",
+      "group": "D05",
+      "label": "barrel breech",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "D05_02",
+      "node": "D05_02",
+      "group": "D05",
+      "label": "tapered barrel shroud",
+      "slots": [
+        "armor"
+      ]
+    },
+    {
+      "id": "D05_03",
+      "node": "D05_03",
+      "group": "D05",
+      "label": "vented thermal rail",
+      "slots": [
+        "dark",
+        "steel"
+      ]
+    },
+    {
+      "id": "D05_04",
+      "node": "D05_04",
+      "group": "D05",
+      "label": "barrel energy conduit",
+      "slots": [
+        "light"
+      ]
+    },
+    {
+      "id": "D05_05",
+      "node": "D05_05",
+      "group": "D05",
+      "label": "bored muzzle brake",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "E01_01",
+      "node": "E01_01",
+      "group": "E01",
+      "label": "outrigger hinge",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "E01_02",
+      "node": "E01_02",
+      "group": "E01",
+      "label": "outrigger box beam",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "E01_03",
+      "node": "E01_03",
+      "group": "E01",
+      "label": "telescopic jack",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "E01_04",
+      "node": "E01_04",
+      "group": "E01",
+      "label": "stabilizer ground shoe",
+      "slots": [
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "E01_05",
+      "node": "E01_05",
+      "group": "E01",
+      "label": "outrigger hinge",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "E01_06",
+      "node": "E01_06",
+      "group": "E01",
+      "label": "outrigger box beam",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "E01_07",
+      "node": "E01_07",
+      "group": "E01",
+      "label": "telescopic jack",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "E01_08",
+      "node": "E01_08",
+      "group": "E01",
+      "label": "stabilizer ground shoe",
+      "slots": [
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "E02_01",
+      "node": "E02_01",
+      "group": "E02",
+      "label": "outrigger hinge",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "E02_02",
+      "node": "E02_02",
+      "group": "E02",
+      "label": "outrigger box beam",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "E02_03",
+      "node": "E02_03",
+      "group": "E02",
+      "label": "telescopic jack",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "E02_04",
+      "node": "E02_04",
+      "group": "E02",
+      "label": "stabilizer ground shoe",
+      "slots": [
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "E02_05",
+      "node": "E02_05",
+      "group": "E02",
+      "label": "outrigger hinge",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "E02_06",
+      "node": "E02_06",
+      "group": "E02",
+      "label": "outrigger box beam",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "E02_07",
+      "node": "E02_07",
+      "group": "E02",
+      "label": "telescopic jack",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "E02_08",
+      "node": "E02_08",
+      "group": "E02",
+      "label": "stabilizer ground shoe",
+      "slots": [
+        "dark",
+        "accent"
+      ]
+    },
+    {
+      "id": "F01_01",
+      "node": "F01_01",
+      "group": "F01",
+      "label": "exhaust housing",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "F01_02",
+      "node": "F01_02",
+      "group": "F01",
+      "label": "exhaust slatted cap",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "F01_03",
+      "node": "F01_03",
+      "group": "F01",
+      "label": "exhaust housing",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "F01_04",
+      "node": "F01_04",
+      "group": "F01",
+      "label": "exhaust slatted cap",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "F02_01",
+      "node": "F02_01",
+      "group": "F02",
+      "label": "sensor plinth",
+      "slots": [
+        "steel"
+      ]
+    },
+    {
+      "id": "F02_02",
+      "node": "F02_02",
+      "group": "F02",
+      "label": "sensor shell",
+      "slots": [
+        "dark"
+      ]
+    },
+    {
+      "id": "F02_03",
+      "node": "F02_03",
+      "group": "F02",
+      "label": "sensor lens",
+      "slots": [
+        "light"
+      ]
+    },
+    {
+      "id": "F03_01",
+      "node": "F03_01",
+      "group": "F03",
+      "label": "antenna socket",
+      "slots": [
+        "steel",
+        "dark"
+      ]
+    },
+    {
+      "id": "F03_02",
+      "node": "F03_02",
+      "group": "F03",
+      "label": "antenna mast",
+      "slots": [
+        "dark",
+        "accent"
+      ]
+    }
+  ],
+  "clips": [
+    "deploy"
+  ],
+  "mechanism": {
+    "duration": 8,
+    "phases": [
+      {
+        "at": 0,
+        "ko": "잠금 해제",
+        "en": "Unlock"
+      },
+      {
+        "at": 0.06,
+        "ko": "궤도 전개",
+        "en": "Spread tracks"
+      },
+      {
+        "at": 0.3,
+        "ko": "지지대 전개",
+        "en": "Deploy braces"
+      },
+      {
+        "at": 0.45,
+        "ko": "포신 상승",
+        "en": "Elevate cannon"
+      },
+      {
+        "at": 0.65,
+        "ko": "공성 포신 전개",
+        "en": "Extend shock cannon"
+      },
+      {
+        "at": 0.95,
+        "ko": "자세 고정",
+        "en": "Lock pose"
+      }
+    ]
+  },
+  "legacySlots": {
+    "A01": [
+      "dark",
+      "steel"
+    ],
+    "A02": [
+      "steel",
+      "dark"
+    ],
+    "B01": [
+      "dark",
+      "steel",
+      "accent"
+    ],
+    "C01": [
+      "armor",
+      "dark",
+      "steel",
+      "light"
+    ],
+    "B02": [
+      "dark",
+      "steel",
+      "accent"
+    ],
+    "C02": [
+      "armor",
+      "dark",
+      "steel",
+      "light"
+    ],
+    "B03": [
+      "dark",
+      "steel",
+      "accent"
+    ],
+    "C03": [
+      "armor",
+      "dark",
+      "steel",
+      "light"
+    ],
+    "B04": [
+      "dark",
+      "steel",
+      "accent"
+    ],
+    "C04": [
+      "armor",
+      "dark",
+      "steel",
+      "light"
+    ],
+    "C05": [
+      "armor",
+      "steel",
+      "accent"
+    ],
+    "C06": [
+      "armor",
+      "dark"
+    ],
+    "D01": [
+      "dark",
+      "steel",
+      "accent"
+    ],
+    "D02": [
+      "steel",
+      "armor",
+      "light"
+    ],
+    "D03": [
+      "armor",
+      "steel"
+    ],
+    "D04": [
+      "armor",
+      "dark",
+      "light",
+      "steel"
+    ],
+    "D05": [
+      "armor",
+      "dark",
+      "light",
+      "steel"
+    ],
+    "E01": [
+      "steel",
+      "dark",
+      "accent"
+    ],
+    "E02": [
+      "steel",
+      "dark",
+      "accent"
+    ],
+    "F01": [
+      "dark",
+      "steel"
+    ],
+    "F02": [
+      "steel",
+      "dark",
+      "light"
+    ],
+    "F03": [
+      "steel",
+      "dark",
+      "accent"
+    ]
+  }
+}

@@ -2,6 +2,7 @@ import {Box3,CanvasTexture,Euler,Matrix3,Mesh,MeshStandardMaterial,Object3D,Quat
 import {DecalGeometry} from 'three/examples/jsm/geometries/DecalGeometry.js';
 import {DECAL_TARGETS,type Decal} from './customization.ts';
 import type {Kit,Snapshot} from './project.ts';
+import {projectSurface} from './surface-geometry.ts';
 
 export function decalTarget(model:Object3D,kit:Kit,id:string) {
   const target=DECAL_TARGETS.find(t=>t.id===id);if(!target)return;
@@ -14,10 +15,14 @@ export function decalTarget(model:Object3D,kit:Kit,id:string) {
 }
 /** Projects against original source meshes, then stores geometry in part space. */
 export function projectDecal(model:Object3D,kit:Kit,decal:Decal):{parent:Object3D;geometry:BufferGeometry}|undefined {
+  if(decal.target==='surface'&&decal.anchor) {
+    const size=(decal.surfaceSize??.3)*decal.size;
+    return projectSurface(model,decal.anchor,size,size,decal.rotation,[decal.x*size,decal.y*size]);
+  }
   model.updateMatrixWorld(true);
   const found=decalTarget(model,kit,decal.target);if(!found)return;
   const {node,target}=found,meshes:Mesh[]=[];
-  node.traverse(o=>{if(o instanceof Mesh && !o.userData.workshopDecal)meshes.push(o);});
+  node.traverse(o=>{if(o instanceof Mesh && !o.userData.workshopDecal&&!o.userData.workshopPaint)meshes.push(o);});
   const bounds=new Box3();for(const mesh of meshes)bounds.union(new Box3().setFromObject(mesh));
   if(bounds.isEmpty())return;
   const center=bounds.getCenter(new Vector3()),normal=new Vector3().fromArray(target.normal).transformDirection(node.matrixWorld);
@@ -58,13 +63,14 @@ export function createDecalLayer(model:Object3D,kit:Kit) {
   let key='',objects:Mesh[]=[];
   const clear=()=>{for(const o of objects){o.removeFromParent();o.geometry.dispose();const m=o.material as MeshStandardMaterial;m.map?.dispose();m.dispose();}objects=[];};
   return {
-    sync(project:Snapshot) {
-      const active=project.customization.decals.filter(d=>d.mode===project.mode&&project.assembled.includes(DECAL_TARGETS.find(t=>t.id===d.target)!.group));
+    sync(project:Snapshot,draft?:Decal) {
+      const all=draft?[...project.customization.decals.filter(d=>d.id!==draft.id),draft]:project.customization.decals;
+      const active=all.filter(d=>d.mode===project.mode&&(d.anchor?project.assembly.installed.includes(d.anchor.detail):project.assembled.includes(DECAL_TARGETS.find(t=>t.id===d.target)?.group??'')));
       const next=JSON.stringify(active);if(next===key)return;key=next;clear();
       for(const decal of active) {
         const projected=projectDecal(model,kit,decal);if(!projected)continue;
         const material=new MeshStandardMaterial({map:texture(decal),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,roughness:.7,metalness:0});
-        const mesh=new Mesh(projected.geometry,material);mesh.name=`decal_${decal.id}`;mesh.userData.workshopDecal=true;mesh.renderOrder=3;
+        const mesh=new Mesh(projected.geometry,material);mesh.name=`decal_${decal.id}`;mesh.userData.workshopDecal=true;mesh.userData.decalId=decal.id;mesh.renderOrder=3;
         projected.parent.add(mesh);objects.push(mesh);
       }
     },dispose:clear,

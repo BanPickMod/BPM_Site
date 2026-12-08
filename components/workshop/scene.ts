@@ -14,9 +14,19 @@ import {prepareWeatheringGeometry} from '@/lib/workshop/weathering';
 import {CLEAN_WEATHERING,WEATHERING_KEYS} from '@/lib/workshop/weathering-state';
 import {applyAssemblyVisibility,createAssemblyPreview} from '@/lib/workshop/assembly-view';
 import type {Placement} from '@/lib/workshop/assembly';
-import {clampOffset,SNAP_PIXELS} from '@/lib/workshop/placement';
+import {createSurfaceCursor,createMaskingTape,PAINT_POINTER} from '@/lib/workshop/surface-cursor';
+import {createEffects} from '@/lib/workshop/effects';
+import {createRunningGear} from '@/lib/workshop/running-gear';
+import {createTurret,clampTurret,stepTurret,TURRET_SPEED} from '@/lib/workshop/turret';
+import {sound} from '@/lib/workshop/sound';
+import {createDrafting} from '@/lib/workshop/drawing';
+import {clampOffset,SNAP_PIXELS,DEPTH_LIMIT} from '@/lib/workshop/placement';
+import {createSurfacePaint} from '@/lib/workshop/surface-paint';
+import {surfaceAnchor} from '@/lib/workshop/surface-geometry';
+import {MAX_STROKE_POINTS,type SurfaceAnchor,type SurfaceOptions,type SurfaceAction,type LiveStroke} from '@/lib/workshop/surface-state';
+import type {Decal} from '@/lib/workshop/customization';
 
-export type SceneView = { project: Project; selected: string; selectedDetail?:string; assemblyStep?:string; placement?:Placement; hint?:number; rotating?: boolean; show?: { backdrop: 'studio'|'hangar'|'desert'; spin: boolean }; exploded: boolean; reduced: boolean; quality: boolean; speed: number; cutaway?: boolean; hatchesOpen?: boolean; reviewProgress?: number; trackDistance?: number; compression?: number };
+export type SceneView = { turret?:number; surface?:SurfaceOptions & {color:string;symmetric:boolean}; project: Project; selected: string; selectedDetail?:string; assemblyStep?:string; placement?:Placement; hint?:number; rotating?: boolean; xray?: boolean; drive?: boolean; lang?: string; show?: { backdrop: 'studio'|'hangar'|'desert'; spin: boolean }; exploded: boolean; reduced: boolean; quality: boolean; speed: number; cutaway?: boolean; hatchesOpen?: boolean; reviewProgress?: number; trackDistance?: number; compression?: number };
 export type SceneApi = {
   update(v: SceneView): void;
   animate(pose: Pose, done: () => void): void;
@@ -27,6 +37,10 @@ export type SceneApi = {
   focusAssembly():void;
   capturePaint(): Record<string,string>;
   photo(): string;
+  fire(): boolean;
+  stepDrawing(parts: string[], context: string[]): string;
+  exampleDrawing(parts: string[]): string;
+  runnerDrawing(items: { id: string; label: string; current: boolean }[]): string;
   dispose(): void;
 };
 const BACKDROPS = {
@@ -34,7 +48,7 @@ const BACKDROPS = {
   hangar: { sky: 0x0e131a, floor: 0x1b222b, stand: 0x3a4756 },
   desert: { sky: 0xd3b288, floor: 0xb08a5e, stand: 0x4b3a29 },
 };
-export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: string) => void, onSelect: (id: string, detail?:string) => void, onFail: () => void, onProgress: (progress: number) => void = () => {}, onPlace: (placement: Placement, snapped: boolean) => void = () => {}): Promise<SceneApi> {
+export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: string) => void, onSelect: (id: string, detail?:string) => void, onFail: () => void, onProgress: (progress: number) => void = () => {}, onPlace: (placement: Placement, snapped: boolean, depthOff?: boolean) => void = () => {}, onSurface:(action:SurfaceAction)=>void=()=>{}): Promise<SceneApi> {
   const renderer = new T.WebGLRenderer({ antialias: true });
   renderer.setClearColor(0x20262b);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -107,6 +121,22 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
   const bases = nodes.map(n => n.position.clone());
   const detailNodes = (kit.details ?? []).map(p => model.getObjectByName(p.node)!);
   const detailBases = detailNodes.map(n => n.position.clone());
+  const drafting = createDrafting(renderer, model, kit);
+  const effects = createEffects(scene, model, kit, big => sound.impact(big)), gear = createRunningGear(model, kit);
+  const turret = createTurret(model, kit);
+  let turretAngle = 0;
+  // Speed eases in and out; distance is how far the display tank has "driven" on the spot.
+  let speed = 0, driven = 0, rollDirty = false;
+  // Only these modules move while driving, firing or turning the turret.
+  const rolling = new Set<T.Object3D>([...nodes.filter((_, i) => /^(B|E)/.test(kit.parts[i].id)), ...turret.nodes]);
+  function drawRoll() {
+    effects.settle();
+    if (turretFits()) turret.apply(turretAngle); else turret.release();
+    if (driven && canRoll()) gear.apply(driven, effects.forward());
+    effects.kick();
+    rolling.forEach(node => node.updateWorldMatrix(true, true));
+    batching?.update(excluded, hidden, rolling);
+  }
   const batching = !clip ? batchStaticParts(nodes) : undefined;
   const meshes = nodes.map(node => {
     const result: T.Mesh[] = [];
@@ -116,7 +146,10 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
   const originals = new Map<T.Mesh, { material: T.Material; slot: string; source: T.Material; detail?:string }>();
   const excluded=new Set<T.Mesh>(), hidden=new Set<T.Mesh>();
   const decals=createDecalLayer(model,kit);
+  const paintLayer=createSurfacePaint(model);
   const assemblyPreview=createAssemblyPreview(scene,model,kit);
+  const cursor=createSurfaceCursor(scene),tape=createMaskingTape(model);
+  let hover:{clientX:number;clientY:number}|undefined;
   const selectionBox=new T.Box3Helper(new T.Box3(),0xffc879);selectionBox.visible=false;scene.add(selectionBox);
   const ghost = new T.MeshBasicMaterial({ color: 0x8be6ef, transparent: true, opacity: .3, depthWrite: false });
   materials.add(ghost);
@@ -137,15 +170,47 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
   const ray = new T.Raycaster();
   const pointer = new T.Vector2();
   let down: { x: number; y: number } | null = null;
-  const hit = (event: PointerEvent, objects: T.Object3D[]) => {
+  const hit = (event: Pick<PointerEvent,'clientX'|'clientY'>, objects: T.Object3D[], accept:(h:T.Intersection)=>boolean=()=>true) => {
     const bounds = renderer.domElement.getBoundingClientRect();
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1);
     ray.setFromCamera(pointer, camera);
     return ray.intersectObjects(objects, true).find(h=>{
       let node:T.Object3D|null=h.object;
-      while(node){if(!node.visible)return false;node=node.parent;}return true;
+      while(node){if(!node.visible)return false;node=node.parent;}return accept(h);
     });
   };
+  const whole = () => !!state && state.project.assembled.length === kit.parts.length && !state.exploded && !state.cutaway && !playback.active;
+  const canRoll = () => whole() && state!.project.pose === "tank";
+  // The turret only turns on a finished, closed model.
+  const turretFits = () => !!state && state.project.assembled.length === kit.parts.length && !state.exploded && !state.cutaway;
+  function animateTurret(dt: number) {
+    // Transforming brings the gun back to the front first.
+    const wanted = turretFits() && !playback.active ? clampTurret(state!.turret ?? 0, state!.project.pose) : 0;
+    const before = turretAngle;
+    turretAngle = !turretFits() || state!.reduced ? wanted : stepTurret(turretAngle, wanted, TURRET_SPEED * dt);
+    if (turretAngle !== before) rollDirty = true;
+    sound.loop("turret", turretAngle !== before && !state?.reduced ? 1 : 0);
+    sound.loop("transform", playback.active && !playback.paused ? 1 : 0);
+  }
+  function animateEffects(dt: number) {
+    animateTurret(dt);
+    const wanted = state?.drive && canRoll() ? 1 : 0;
+    const was = speed;
+    speed += Math.max(-dt * 1.4, Math.min(dt * .9, wanted - speed));
+    if (!canRoll()) { speed = 0; if (driven) { driven = 0; poseDirty = true; } }
+    if (speed > 0) {
+      driven += speed * dt * 1.5; rollDirty = true;
+      // The ground slides under the model to read as travel.
+      grid.position.z = -effects.forward() * (driven % .5);
+      effects.engine(dt, speed);
+    } else {
+      if (was > 0) rollDirty = true;
+      if (state?.drive && canRoll()) effects.engine(dt, 0);
+    }
+    if (effects.recoiling) rollDirty = true;
+    sound.loop("engine", speed > 0 ? .25 + speed * .75 : 0);
+    effects.update(dt);
+  }
   function drawState() {
     if (!state) return;
     excluded.clear();hidden.clear();
@@ -160,7 +225,7 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
       const inherited=state.project.customization.weathering[`${mode}:${detail.group}:${slot}`]??CLEAN_WEATHERING;
       if(WEATHERING_KEYS.some(k=>effects[k]!==inherited[k]))customDetails.add(id);
     }
-    const replaceNumber=state.project.customization.decals.some(d=>d.mode===state!.project.mode&&d.target==='hatch'&&d.kind==='number');
+    const replaceNumber=state.project.customization.decals.some(d=>d.mode===state!.project.mode&&d.kind==='number'&&(d.target==='hatch'||!!d.anchor&&kit.details?.some(p=>p.id===d.anchor!.detail&&p.group==='F02')));
     const factoryNumber=kit.details?.find(d=>d.group==='F02'&&d.label==='unit numeral 54 stencil')?.id;
     nodes.forEach((node, i) => {
       const part = kit.parts[i];
@@ -178,13 +243,21 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
         o.visible = true;
         if (!ghostMesh && original.material instanceof T.MeshStandardMaterial && original.source instanceof T.MeshStandardMaterial)
           o.visible = applySurface(original.material, original.source, state!.project, part.id, original.slot,original.detail);
+        if(!ghostMesh&&original.material instanceof T.MeshStandardMaterial) {
+          const clear=!!state!.xray&&part.id!==state!.selected;
+          if(clear){original.material.transparent=true;original.material.opacity=.16;original.material.depthWrite=false;}
+          if(original.material.userData.xray!==clear){original.material.needsUpdate=true;}
+          original.material.userData.xray=clear;
+        }
         if(!o.visible)hidden.add(o);
         if(hidden.has(o))o.visible=false;
       });
     });
     decals.sync(state.project);
+    paintLayer.sync(state.project);
   }
   function drawPose() {
+    effects.settle(); turret.release(); gear.release();
     nodes.forEach((node, i) => node.position.copy(bases[i]));
     detailNodes.forEach((node, i) => node.position.copy(detailBases[i]));
     if (action && clip) {
@@ -214,6 +287,9 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
       applyAssemblyVisibility(model,kit,state.project,state.selected,state.exploded,!!state.cutaway&&state.project.assembled.length===kit.parts.length);
       assemblyPreview.update(state.project,state.assemblyStep??'',state.placement,state.hint,state.exploded);
     }
+    if (driven && canRoll()) gear.apply(driven, effects.forward());
+    if (turretFits()) turret.apply(turretAngle);
+    effects.kick();
     if (batching) { model.updateMatrixWorld(true); batching.update(excluded,hidden); }
     const selected=state?.selectedDetail ? model.getObjectByName(state.selectedDetail) : undefined;
     selectionBox.visible=!!selected && !!state && (state.project.assembly.installed.includes(state.selectedDetail??'') || state.project.assembled.includes(state.selected));
@@ -224,7 +300,86 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
   gizmo.setMode("rotate"); gizmo.setRotationSnap(Math.PI / 12); gizmo.setSize(.85); gizmo.enabled = false;
   const gizmoHelper = gizmo.getHelper(); gizmoHelper.visible = false; scene.add(gizmoHelper);
   const plane = new T.Plane(), grabbed = new T.Vector3(), point = new T.Vector3();
-  let moving: { pointer: number; snapped: boolean } | null = null;
+  let moving: { pointer: number; snapped: boolean; close: boolean; push: number; x: number; y: number } | null = null;
+  // Depth aids: a plumb line under the loose part and a read-out while dragging.
+  const plumb = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(0, -1, 0)]), new T.LineBasicMaterial({ color: 0xe9b675, transparent: true, opacity: .8 }));
+  plumb.visible = false; scene.add(plumb);
+  const joint = new T.Mesh(new T.SphereGeometry(.05, 16, 12), new T.MeshBasicMaterial({ color: 0xffd166, depthTest: false, transparent: true }));
+  joint.renderOrder = 9; joint.visible = false; scene.add(joint);
+  const gauge = document.createElement("div"); gauge.setAttribute("role", "status"); gauge.hidden = true;
+  gauge.style.cssText = "position:absolute;z-index:4;pointer-events:none;padding:6px 10px;background:#101418ee;color:#fff;font:12px monospace;white-space:nowrap";
+  let painting:{pointer:number;stroke?:LiveStroke;decal?:Decal;x:number;y:number}|undefined;
+  let paintDirty=false;
+  const surfaceTool=()=>state&&state.project.mode!=='normal'&&!state.show&&!state.exploded&&!playback.active?state.surface?.tool??'orbit':'orbit';
+  function anchorAt(e:Pick<PointerEvent,'clientX'|'clientY'>) {
+    const h=hit(e,nodes,h=>!h.object.userData.workshopPaint&&!h.object.userData.workshopDecal);
+    const a=h&&surfaceAnchor(model,kit,h,batching?.batches);
+    return a&&state?.project.assembly.installed.includes(a.detail)?a:undefined;
+  }
+  const taped=(detail:string)=>!!state?.project.customization.masked.includes(`${state.project.mode}:${detail}`);
+  /** Colour under the pointer, including any paint already on that mesh. */
+  function colorAt(a:SurfaceAnchor) {
+    const mesh=model.getObjectByName(a.mesh);
+    const material=mesh instanceof T.Mesh?originals.get(mesh)?.material:undefined;
+    return material instanceof T.MeshStandardMaterial?'#'+material.color.getHexString():undefined;
+  }
+  function trackCursor() {
+    const tool=surfaceTool(),options=state?.surface;
+    if(tool==='orbit'||!options||!hover){cursor.hide();return;}
+    const a=anchorAt(hover);
+    cursor.update(model,a,tool,tool==='decal'?options.decalSize/2:options.radius,options.color,options.brush==='soft',options.maskShape==='strip'?{width:options.tapeWidth,length:options.tapeLength,rotation:options.tapeAngle}:undefined);
+    renderer.domElement.style.cursor=a&&!(taped(a.detail)&&(tool==='brush'||tool==='fill'))?PAINT_POINTER:'not-allowed';
+  }
+  function surfaceDown(e:PointerEvent) {
+    const tool=surfaceTool(),options=state?.surface;if(tool==='orbit'||!options||!state)return false;
+    // Capture before OrbitControls and the assembly handlers see the gesture.
+    e.preventDefault();controls.enabled=false;gizmo.enabled=false;down=null;
+    painting={pointer:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);
+    let a=anchorAt(e);
+    if(tool==='mask'&&options.maskShape==='strip') {
+      const id=hit(e,nodes,h=>!!h.object.userData.tapeId)?.object.userData.tapeId as string|undefined;
+      if(id)onSurface({type:'untape',id});
+      else if(a)onSurface({type:'tape',tape:{id:crypto.randomUUID(),anchor:a,width:options.tapeWidth,length:options.tapeLength,rotation:options.tapeAngle}});
+      return true;
+    }
+    if(a&&tool==='mask'){onSurface({type:'mask',detail:a.detail});return true;}
+    if(a&&tool==='pick'){const color=colorAt(a);if(color)onSurface({type:'pick',color});return true;}
+    if(a&&taped(a.detail)&&(tool==='brush'||tool==='fill'))a=undefined;
+    if(tool==='brush'&&a) {
+      painting.stroke={id:crypto.randomUUID(),mode:state.project.mode,color:options.color,radius:options.radius,opacity:options.opacity,brush:options.brush,masks:state.project.customization.tapes.filter(t=>t.mode===state!.project.mode),points:[a]};paintDirty=true;
+    } else if(tool==='fill'&&a) {
+      onSurface({type:'fill',anchor:a,color:options.color,symmetric:options.symmetric});
+    } else if(tool==='erase'||tool==='decal') {
+      const h=hit(e,nodes,h=>!h.object.userData.workshopPaint||!!h.uv&&Math.hypot(h.uv.x-.5,h.uv.y-.5)<.5);
+      const id=h?.object.userData.decalId as string|undefined;
+      if(tool==='erase') {
+        const stroke=h?.object.userData.paintTriangles?.[h.faceIndex??-1] as string|undefined;
+        if(stroke||id)onSurface({type:'erase',stroke,decal:id});
+      } else if(a) {
+        const previous=state.project.customization.decals.find(d=>d.id===id&&d.anchor);
+        painting.decal=previous?structuredClone(previous):{id:crypto.randomUUID(),mode:state.project.mode,target:'surface',kind:options.kind,text:options.text,color:options.color,x:0,y:0,size:1,rotation:options.rotation,surfaceSize:options.decalSize,anchor:a};
+        if(previous)onSurface({type:'selectDecal',id:previous.id});
+        paintDirty=true;
+      }
+    }
+    return true;
+  }
+  function surfaceMove(e:PointerEvent) {
+    if(!painting||painting.pointer!==e.pointerId)return false;
+    const stroke=painting.stroke;
+    if(stroke) {
+      const count=Math.min(12,Math.max(1,Math.ceil(Math.hypot(e.clientX-painting.x,e.clientY-painting.y)/4)));
+      for(let i=1;i<=count&&stroke.points.length<MAX_STROKE_POINTS;i++) {
+        const a=anchorAt({clientX:painting.x+(e.clientX-painting.x)*i/count,clientY:painting.y+(e.clientY-painting.y)*i/count});if(!a||taped(a.detail))continue;
+        const last=stroke.points.at(-1)!;
+        if(last.mesh!==a.mesh||new T.Vector3().fromArray(last.point).distanceTo(new T.Vector3().fromArray(a.point))>stroke.radius*.22)stroke.points.push(a);
+      }
+      paintDirty=true;
+    } else if(painting.decal) {
+      const a=anchorAt(e);if(a){painting.decal.anchor=a;painting.decal.x=painting.decal.y=0;paintDirty=true;}
+    }
+    painting.x=e.clientX;painting.y=e.clientY;return true;
+  }
   const partMaterial = () => (assemblyPreview.preview.children[0] as T.Mesh | undefined)?.material as T.MeshStandardMaterial | undefined;
   function screen(v: T.Vector3) {
     const p = v.clone().project(camera), bounds = renderer.domElement.getBoundingClientRect();
@@ -243,7 +398,7 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
     };
   }
   function syncGizmo() {
-    const on = !!state?.rotating && assemblyPreview.preview.visible && !playback.active;
+    const on = !!state?.rotating && assemblyPreview.preview.visible && !playback.active && surfaceTool()==='orbit';
     if (on && gizmo.object !== assemblyPreview.preview) gizmo.attach(assemblyPreview.preview);
     if (!on && gizmo.object) gizmo.detach();
     gizmo.enabled = on; gizmoHelper.visible = on;
@@ -252,6 +407,7 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
   gizmo.addEventListener("mouseUp", () => onPlace(placement(), false));
   function pointerDown(e: PointerEvent) {
     if (!state || playback.active || e.button !== 0) return;
+    if(surfaceDown(e))return;
     if (gizmo.enabled && gizmo.axis) { down = null; return; }
     if (overPart(e)) {
       // Runs in the capture phase, so orbiting never starts underneath the drag.
@@ -261,7 +417,7 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
       hit(e, []);
       grabbed.copy(assemblyPreview.preview.position);
       if (ray.ray.intersectPlane(plane, point)) grabbed.sub(point); else grabbed.set(0, 0, 0);
-      moving = { pointer: e.pointerId, snapped: false };
+      moving = { pointer: e.pointerId, snapped: false, close: false, push: 0, x: e.clientX, y: e.clientY };
       renderer.domElement.setPointerCapture(e.pointerId);
       renderer.domElement.style.cursor = "grabbing";
       return;
@@ -270,30 +426,66 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
   }
   function pointerMove(e: PointerEvent) {
     if (!state) return;
+    hover={clientX:e.clientX,clientY:e.clientY};
+    if(surfaceMove(e)){trackCursor();return;}
     if (!moving) {
+      if(surfaceTool()!=='orbit'){trackCursor();return;}
+      cursor.hide();
       if (!e.buttons) renderer.domElement.style.cursor = overPart(e) ? "grab" : "";
       return;
     }
     if (e.pointerId !== moving.pointer) return;
-    hit(e, []);
+    moving.x = e.clientX; moving.y = e.clientY;
+    carry();
+  }
+  function carry() {
+    if (!moving || !state) return;
+    hit({ clientX: moving.x, clientY: moving.y }, []);
     if (!ray.ray.intersectPlane(plane, point)) return;
     const target = assemblyPreview.guide.position, part = assemblyPreview.preview;
-    part.position.copy(point.add(grabbed).sub(target).clampScalar(-2, 2).add(target));
-    moving.snapped = screen(part.position).distanceTo(screen(target)) < SNAP_PIXELS[state.project.mode];
+    const view = camera.getWorldDirection(new T.Vector3());
+    part.position.copy(point.add(grabbed).addScaledVector(view, moving.push).sub(target).clampScalar(-2, 2).add(target));
+    const mode = state.project.mode, depth = part.position.clone().sub(target).dot(view);
+    moving.close = screen(part.position).distanceTo(screen(target)) < SNAP_PIXELS[mode];
+    moving.snapped = moving.close && (mode !== "expert" || Math.abs(depth) <= DEPTH_LIMIT);
     // Expert gives no "you are close" signal; the part simply fits or not on release.
-    const tell = moving.snapped && state.project.mode !== "expert";
+    const tell = moving.snapped && mode !== "expert";
     partMaterial()?.color.set(tell ? 0x7fe0a0 : 0xe9b675);
     assemblyPreview.area.visible = tell || (state.hint ?? 0) >= 2;
     part.updateMatrixWorld(true);
+    plumb.visible = mode !== "normal";
+    plumb.position.copy(part.position); plumb.scale.y = Math.max(.001, part.position.y);
+    gauge.hidden = mode !== "expert";
+    const bounds = host.getBoundingClientRect(), ko = state.lang !== "en";
+    gauge.style.left = `${moving.x - bounds.left + 18}px`; gauge.style.top = `${moving.y - bounds.top + 18}px`;
+    gauge.textContent = `${ko ? "깊이" : "Depth"} ${depth > 0 ? ko ? "뒤" : "far" : ko ? "앞" : "near"} ${Math.abs(depth).toFixed(2)} · ${ko ? "휠로 밀고 당기기" : "wheel to push/pull"}`;
   }
+  function wheel(e: WheelEvent) {
+    if (!moving) return;
+    e.preventDefault(); e.stopPropagation();
+    moving.push -= Math.sign(e.deltaY) * (e.shiftKey ? .02 : .08);
+    carry();
+  }
+  const endDrag = () => { plumb.visible = false; gauge.hidden = true; };
   function pointerUp(e: PointerEvent) {
+    if(painting) {
+      if(painting.pointer!==e.pointerId)return;
+      surfaceMove(e);
+      const gesture=painting;painting=undefined;paintDirty=false;paintLayer.preview();
+      if(state)decals.sync(state.project);
+      controls.enabled=true;
+      if(renderer.domElement.hasPointerCapture(e.pointerId))renderer.domElement.releasePointerCapture(e.pointerId);
+      if(gesture.stroke)onSurface({type:'stroke',stroke:gesture.stroke});
+      if(gesture.decal)onSurface({type:'decal',decal:gesture.decal});
+      return;
+    }
     if (moving) {
       if (e.pointerId !== moving.pointer) return;
-      const { snapped } = moving; moving = null;
+      const { snapped, close } = moving; moving = null; endDrag();
       if (snapped) assemblyPreview.preview.position.copy(assemblyPreview.guide.position);
       partMaterial()?.color.set(0xe9b675);
       controls.enabled = true; renderer.domElement.style.cursor = "";
-      onPlace(placement(), snapped);
+      onPlace(placement(), snapped, close && !snapped);
       return;
     }
     if (!down || !state) return;
@@ -306,22 +498,27 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
     }
     down = null;
   }
+  const leave = () => { hover = undefined; cursor.hide(); };
   const release = () => {
-    if (moving) { moving = null; partMaterial()?.color.set(0xe9b675); poseDirty = true; }
+    if(painting){const id=painting.pointer;painting=undefined;paintDirty=false;paintLayer.preview();if(state)decals.sync(state.project);if(renderer.domElement.hasPointerCapture(id))renderer.domElement.releasePointerCapture(id);}
+    if (moving) { moving = null; endDrag(); partMaterial()?.color.set(0xe9b675); poseDirty = true; }
     down = null; controls.enabled = true; renderer.domElement.style.cursor = "";
   };
   function keydown(e: KeyboardEvent) { if (e.key === "Escape") release(); }
   let contextLost = false;
-  const lost = (e: Event) => { e.preventDefault(); contextLost = true; playback.halt(); onDone = undefined; onFail(); };
-  const visibilityChanged = () => { last = performance.now(); };
+  const lost = (e: Event) => { e.preventDefault(); release();contextLost = true; playback.halt(); onDone = undefined; onFail(); };
+  const visibilityChanged = () => { last = performance.now();if(document.hidden)release(); };
   renderer.domElement.addEventListener("pointerdown", pointerDown, true);
   renderer.domElement.addEventListener("pointermove", pointerMove);
+  renderer.domElement.addEventListener("pointerleave", leave);
   renderer.domElement.addEventListener("pointerup", pointerUp);
   renderer.domElement.addEventListener("pointercancel", release);
   renderer.domElement.addEventListener("webglcontextlost", lost);
   window.addEventListener("keydown", keydown);
   document.addEventListener("visibilitychange", visibilityChanged);
   host.appendChild(renderer.domElement);
+  host.appendChild(gauge);
+  renderer.domElement.addEventListener("wheel", wheel, { capture: true, passive: false });
   const resize = new ResizeObserver(() => {
     if (!host.clientWidth || !host.clientHeight) return;
     renderer.setSize(host.clientWidth, host.clientHeight, false);
@@ -339,15 +536,28 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
       if (finished || now - reportTime > 120) { onProgress(playback.progress); reportTime = now; }
       if (finished) { const done = onDone; onDone = undefined; done?.(); }
     }
+    if (!document.hidden) animateEffects(dt);
     if (dirty) { drawState(); dirty = false; }
-    if (poseDirty && !moving) { drawPose(); syncGizmo(); poseDirty = false; }
+    if (rollDirty && !poseDirty) drawRoll();
+    rollDirty = false;
+    if (poseDirty && !moving) { drawPose(); syncGizmo(); poseDirty = false; trackCursor(); }
+    if(paintDirty&&painting){paintLayer.preview(painting.stroke);if(state)decals.sync(state.project,painting.decal);paintDirty=false;}
+    joint.visible = assemblyPreview.preview.visible && (state?.hint ?? 0) >= 2 && !state?.show && state?.project.mode !== "normal";
+    if (joint.visible) { joint.position.copy(assemblyPreview.guide.position); joint.scale.setScalar(state?.reduced ? 1 : 1 + .35 * Math.sin(now / 220)); }
     controls.update(); renderer.render(scene, camera);
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
   return {
     update(v) {
+      if(painting&&(state?.project.mode!==v.project.mode||state?.surface?.tool!==v.surface?.tool||v.show||v.exploded))release();
       state = v; dirty = true; poseDirty = true;
+      const installedParts = v.project.assembly.installed, prefix = `${v.project.mode}:`;
+      const protectedParts = v.project.customization.masked.filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length)).filter(id => installedParts.includes(id));
+      const pieces = v.project.customization.tapes.filter(p => p.mode === v.project.mode && installedParts.includes(p.anchor.detail));
+      if (v.show || v.project.mode === 'normal') tape.sync([], []); else tape.sync(protectedParts, pieces);
+      if (!whole()) { effects.clear(); }
+      if(surfaceTool()==='orbit'){cursor.hide();if(renderer.domElement.style.cursor.startsWith('url')||renderer.domElement.style.cursor==='not-allowed')renderer.domElement.style.cursor='';}
       exhibit(v.show, v.reduced);
       playback.setSpeed(v.speed);
       if (!playback.active) playback.progress = v.reviewProgress ?? (v.project.pose === "siege" ? 1 : 0);
@@ -372,7 +582,16 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
       const distance=Math.max(.25,Math.min(12,Math.max(size.x,size.y,size.z)/(2*Math.tan(camera.fov*Math.PI/360))*1.6));
       controls.minDistance=.15;camera.near=.01;camera.updateProjectionMatrix();controls.target.copy(center);camera.position.copy(center).addScaledVector(direction,distance);controls.update();
     },
+    stepDrawing(parts, context) { const result = drafting.step(parts, context); renderer.render(scene, camera); return result; },
+    exampleDrawing(parts) { const result = drafting.example(parts); renderer.render(scene, camera); return result; },
+    runnerDrawing(items) { const result = drafting.runner(items); renderer.render(scene, camera); return result; },
+    fire() {
+      const siege = state?.project.pose === "siege";
+      if (!whole() || !effects.fire(siege)) return false;
+      sound.fire(siege); return true;
+    },
     photo() {
+      cursor.hide();
       // Rendering right before reading keeps the buffer without preserveDrawingBuffer.
       renderer.render(scene, camera);
       return renderer.domElement.toDataURL("image/png");
@@ -393,12 +612,16 @@ export async function mountScene(host: HTMLDivElement, kit: Kit, onMount: (id: s
       playback.halt(); onDone = undefined;
       renderer.domElement.removeEventListener("pointerdown", pointerDown, true);
       renderer.domElement.removeEventListener("pointermove", pointerMove);
+      renderer.domElement.removeEventListener("pointerleave", leave);
+      renderer.domElement.removeEventListener("wheel", wheel, { capture: true });
+      gauge.remove(); plumb.removeFromParent(); plumb.geometry.dispose(); plumb.material.dispose();
+      cursor.dispose();tape.dispose();drafting.dispose();turret.release();gear.release();effects.dispose();sound.silence();
       gizmo.detach(); gizmo.dispose(); gizmoHelper.removeFromParent();
       renderer.domElement.removeEventListener("pointerup", pointerUp);
       renderer.domElement.removeEventListener("pointercancel", release);
       renderer.domElement.removeEventListener("webglcontextlost", lost);
       mixer.stopAllAction(); mixer.uncacheRoot(model);
-      decals.dispose();assemblyPreview.dispose();selectionBox.geometry.dispose();(selectionBox.material as T.Material).dispose();
+      paintLayer.dispose();decals.dispose();assemblyPreview.dispose();selectionBox.geometry.dispose();(selectionBox.material as T.Material).dispose();
       scene.traverse(o => { if (o instanceof T.Mesh) { if (o instanceof T.InstancedMesh) o.dispose(); o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => materials.add(m)); } });
       originals.forEach(o => materials.add(o.material));
       const textures = new Set<T.Texture>();

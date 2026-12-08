@@ -6,6 +6,8 @@ import {placementError,type Placement} from './assembly.ts';
 export const SNAP_PIXELS:Record<FinishMode,number>={normal:72,hard:44,expert:22};
 const ANGLE_LIMIT:Record<FinishMode,number>={normal:180,hard:10,expert:3};
 
+/** Expert also needs the part pushed to the right depth, within this many model units. */
+export const DEPTH_LIMIT=.4;
 export function clampOffset(offset:number[]) {return offset.map(v=>Math.max(-2,Math.min(2,v)));}
 /** Normal mode starts the loose part beside the model so there is something to grab. */
 export function stagedPlacement(group:string):Placement {

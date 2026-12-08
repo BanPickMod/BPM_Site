@@ -1,6 +1,7 @@
 import { MODES, DECAL_KINDS, DECAL_TARGETS, emptyCustomization, type Customization, type Decal } from './customization.ts';
 import {WEATHERING_KEYS,type Weathering} from './weathering-state.ts';
 import {emptyAssembly,assemblyPlan,installStep,detailPhase,gateCount,type AssemblyState} from './assembly.ts';
+import {validAnchor,validTape,copyTape,decodePatch,MAX_TAPES,MAX_STROKES,MAX_STROKE_POINTS,MAX_PAINT_POINTS,type PaintStroke} from './surface-state.ts';
 export type LocaleText = { ko: string; en: string };
 export type Part = { id: string; node: string; name: LocaleText; dependsOn: string[]; slots: string[]; symmetry?: string; detailIds?: string[] };
 export type DetailPart = { id: string; node: string; group: string; label: string; slots: string[]; family?:string };
@@ -29,7 +30,7 @@ export type Kit = {
 };
 export type Pose = "tank" | "siege";
 export type FinishMode = "normal" | "hard" | "expert";
-export type SurfaceFinish = { roughness: number; metalness: number; texture: boolean; normal: number; weathering: boolean; decals: boolean };
+export type SurfaceFinish = { roughness: number; metalness: number; texture: boolean; normal: number; weathering: boolean; decals: boolean; emissive?: number; clear?: boolean };
 export const PLASTIC_FINISH: SurfaceFinish = { roughness: .42, metalness: 0, texture: false, normal: 0, weathering: false, decals: false };
 export const PAINTED_FINISH: SurfaceFinish = { roughness: .78, metalness: .15, texture: true, normal: .3, weathering: true, decals: true };
 export type Snapshot = { assembled: string[]; assembly:AssemblyState; colors: Record<string, string>; pose: Pose; mode: FinishMode; expertColors: Record<string,string>; finishes: Record<string,SurfaceFinish>; customization:Customization };
@@ -137,7 +138,9 @@ export function parseProject(value: unknown, kit: Kit): Project {
         if (!MODES.includes(prefix as FinishMode) || !(validSlot(tail.join(":")) || modern && validDetailSlot(tail.join(":"))) || !record(f)) throw Error("Invalid surface target");
         for (const n of ["roughness","metalness","normal"]) if (typeof f[n] !== "number" || !Number.isFinite(f[n]) || f[n] < 0 || f[n] > 1) throw Error("Invalid surface value");
         for (const n of ["texture","weathering","decals"]) if (typeof f[n] !== "boolean") throw Error("Invalid surface flag");
-        finishes[key] = {roughness:f.roughness as number,metalness:f.metalness as number,normal:f.normal as number,texture:f.texture as boolean,weathering:f.weathering as boolean,decals:f.decals as boolean};
+        if (f.emissive !== undefined && (typeof f.emissive !== "number" || !Number.isFinite(f.emissive) || f.emissive < 0 || f.emissive > 3)) throw Error("Invalid glow");
+        if (f.clear !== undefined && typeof f.clear !== "boolean") throw Error("Invalid clear flag");
+        finishes[key] = {...(f.emissive !== undefined ? {emissive:f.emissive as number} : {}), ...(f.clear !== undefined ? {clear:f.clear as boolean} : {}), roughness:f.roughness as number,metalness:f.metalness as number,normal:f.normal as number,texture:f.texture as boolean,weathering:f.weathering as boolean,decals:f.decals as boolean};
       }
     }
     const customization=emptyCustomization();
@@ -156,12 +159,33 @@ export function parseProject(value: unknown, kit: Kit): Project {
         }
       }
       customization.detailColors=readColors(c.detailColors,key=>{const [m,...tail]=key.split(':');return MODES.includes(m as FinishMode)&&validDetailSlot(tail.join(':'));});
+      if(c.strokes!==undefined) {
+        if(!Array.isArray(c.strokes)||c.strokes.length>MAX_STROKES)throw Error('Too many paint strokes');
+        const strokeIds=new Set<string>();let total=0;
+        customization.strokes=c.strokes.map(s=>{
+          if(!record(s)||typeof s.id!=='string'||!s.id||s.id.length>80||strokeIds.has(s.id)||!MODES.includes(s.mode as FinishMode)||typeof s.color!=='string'||!/^#[0-9a-f]{6}$/i.test(s.color)||!['round','soft'].includes(String(s.brush))||typeof s.opacity!=='number'||!Number.isFinite(s.opacity)||s.opacity<.1||s.opacity>1||typeof s.radius!=='number'||!Number.isFinite(s.radius)||s.radius<.01||s.radius>.25||!Array.isArray(s.patches)||!s.patches.length||s.patches.length>MAX_STROKE_POINTS)throw Error('Invalid paint stroke');
+          let count=0;
+          const patches=s.patches.map(p=>{if(!record(p)||typeof p.detail!=='string'||typeof p.mesh!=='string'||typeof p.data!=='string')throw Error('Invalid paint patch');const patch={detail:p.detail,mesh:p.mesh,data:p.data};const points=decodePatch(patch);if(points.some(a=>!validAnchor(a,kit)))throw Error('Invalid paint surface');count+=points.length;return patch;});
+          total+=count;if(count>MAX_STROKE_POINTS||total>MAX_PAINT_POINTS)throw Error('Too many brush points');strokeIds.add(s.id);
+          if(s.masks!==undefined&&(!Array.isArray(s.masks)||s.masks.length>MAX_TAPES||!s.masks.every(m=>validTape(m,kit))))throw Error('Invalid stroke masking');
+          return {id:s.id,mode:s.mode,color:s.color,opacity:s.opacity,radius:s.radius,brush:s.brush,patches,...(Array.isArray(s.masks)?{masks:s.masks.map(copyTape)}:{})} as PaintStroke;
+        });
+      }
+      if(c.masked!==undefined) {
+        if(!Array.isArray(c.masked)||new Set(c.masked).size!==c.masked.length||c.masked.some(k=>{if(typeof k!=='string')return true;const [m,id]=k.split(':');return !MODES.includes(m as FinishMode)||!details.has(id);}))throw Error('Invalid masked parts');
+        customization.masked=c.masked as string[];
+      }
+      if(c.tapes!==undefined) {
+        if(!Array.isArray(c.tapes)||c.tapes.length>MAX_TAPES*MODES.length||c.tapes.some(t=>!record(t)||!MODES.includes(t.mode as FinishMode)||!validTape(t,kit)))throw Error('Invalid tape');
+        customization.tapes=c.tapes.map(t=>({...copyTape(t),mode:t.mode as FinishMode}));
+      }
       for(const m of MODES) {if(typeof c.presets[m]!=='string'||c.presets[m].length>80)throw Error('Invalid preset');customization.presets[m]=c.presets[m];}
       const ids=new Set<string>();
       customization.decals=c.decals.map(d=>{
-        if(!record(d)||typeof d.id!=='string'||!d.id||d.id.length>80||ids.has(d.id)||!MODES.includes(d.mode as FinishMode)||!DECAL_TARGETS.some(t=>t.id===d.target)||!DECAL_KINDS.includes(d.kind as Decal['kind'])||typeof d.text!=='string'||!/^[A-Za-z0-9 -]{0,12}$/.test(d.text)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid decal');
+        if(!record(d)||typeof d.id!=='string'||!d.id||d.id.length>80||ids.has(d.id)||!MODES.includes(d.mode as FinishMode)||!(DECAL_TARGETS.some(t=>t.id===d.target)||d.target==='surface')||!DECAL_KINDS.includes(d.kind as Decal['kind'])||typeof d.text!=='string'||!/^[A-Za-z0-9 -]{0,12}$/.test(d.text)||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color))throw Error('Invalid decal');
         for(const [key,min,max] of [['x',-.4,.4],['y',-.4,.4],['size',.2,1.5],['rotation',-180,180]] as const) if(typeof d[key]!=='number'||!Number.isFinite(d[key])||d[key]<min||d[key]>max)throw Error('Invalid decal transform');
-        ids.add(d.id);return {id:d.id,mode:d.mode,target:d.target,kind:d.kind,text:d.text,color:d.color,x:d.x,y:d.y,size:d.size,rotation:d.rotation} as Decal;
+        if(d.target==='surface'&&(!validAnchor(d.anchor,kit)||typeof d.surfaceSize!=='number'||!Number.isFinite(d.surfaceSize)||d.surfaceSize<.04||d.surfaceSize>1))throw Error('Invalid free decal anchor');
+        ids.add(d.id);return {id:d.id,mode:d.mode,target:d.target,kind:d.kind,text:d.text,color:d.color,x:d.x,y:d.y,size:d.size,rotation:d.rotation,...(d.target==='surface'?{anchor:structuredClone(d.anchor),surfaceSize:d.surfaceSize}:{})} as Decal;
       });
       ids.clear();
       customization.savedThemes=c.savedThemes.map(t=>{

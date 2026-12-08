@@ -1,10 +1,11 @@
 "use client";
-import {useState} from 'react';
+import {useState,type ReactNode} from 'react';
+import {RunnerBench} from './RunnerBench';
 import type {Kit,Project,Snapshot} from '@/lib/workshop/project';
-import {assemblyPlan,stepDone,assemblyReason,prepared,prepareStep,installStep,emptyAssembly,placementError,EMPTY_PLACEMENT,gateCount,type Placement} from '@/lib/workshop/assembly';
+import {assemblyPlan,stepDone,assemblyReason,prepared,prepareStep,installStep,emptyAssembly,placementError,EMPTY_PLACEMENT,gateCount,sameShape,prepareSame,type Placement} from '@/lib/workshop/assembly';
 import styles from './workshop.module.css';
 
-export function AssemblyPanel({kit,project,group,selected,placement,hint,disabled,lang,onSelect,onGroup,onPlacement,onHint,onAssist,onFocus,onChange}:{kit:Kit;project:Project;group:string;selected:string;placement:Placement;hint:number;disabled:boolean;lang:string;onSelect:(id:string)=>void;onGroup:(id:string)=>void;onPlacement:(p:Placement)=>void;onHint:(n:number)=>void;onAssist:()=>void;onFocus:()=>void;onChange:(p:Snapshot)=>void}) {
+export function AssemblyPanel({kit,project,group,selected,placement,hint,disabled,lang,onSelect,onGroup,onPlacement,onHint,onAssist,onFocus,onChange,sheet}:{kit:Kit;project:Project;group:string;selected:string;placement:Placement;hint:number;disabled:boolean;lang:string;onSelect:(id:string)=>void;onGroup:(id:string)=>void;onPlacement:(p:Placement)=>void;onHint:(n:number)=>void;onAssist:()=>void;onFocus:()=>void;onChange:(p:Snapshot)=>void;sheet?:ReactNode}) {
   const t=(ko:string,en:string)=>lang==='ko'?ko:en,plan=assemblyPlan(kit,project.mode),step=plan.find(s=>s.id===selected&&s.group===group);
   const [search,setSearch]=useState(''),[all,setAll]=useState(false),[limit,setLimit]=useState(40),[message,setMessage]=useState(''),[reset,setReset]=useState(false),[assist,setAssist]=useState(false);
   const items=plan.filter(s=>(all||s.group===group)&&`${s.id} ${s.name.ko} ${s.name.en} ${s.runner}`.toLowerCase().includes(search.toLowerCase()));
@@ -14,6 +15,7 @@ export function AssemblyPanel({kit,project,group,selected,placement,hint,disable
   const bits=step?(project.assembly.gates[step.details[0]]??0):0;
   const cut=!!step&&(project.mode==='hard'?step.details.every(id=>project.assembly.gates[id]===((1<<gateCount(kit.details!.find(d=>d.id===id)!.label))-1)):bits===(1<<step.gates)-1);
   const error=placementError(placement);
+  const peers=step&&project.mode==='expert'&&prepared(project,kit,step)?sameShape(project,kit,step).length:0;
   function mount() {
     if(!step)return;
     if(reason){setMessage(reasons[reason]);return;}
@@ -32,16 +34,15 @@ export function AssemblyPanel({kit,project,group,selected,placement,hint,disable
     <label>{t('부품군','Module')}<select value={group} disabled={disabled} onChange={e=>onGroup(e.target.value)}>{kit.parts.map(p=><option key={p.id} value={p.id}>{p.id} · {p.name[lang as 'ko'|'en']}</option>)}</select></label>
     <label>{t('부품 번호·이름·러너 검색','Find part ID, name or runner')}<input value={search} onChange={e=>{setSearch(e.target.value);setLimit(40);}}/></label>
     <label className={styles.check}><input type="checkbox" checked={all} onChange={e=>{setAll(e.target.checked);setLimit(40);}}/>{t('전체 부품군에서 찾기','Search all modules')}</label>
-    <div className={styles.parts}>{items.slice(0,limit).map(s=><button key={s.id} disabled={disabled} aria-pressed={s.id===step?.id} onClick={()=>{onSelect(s.id);setMessage('');}}><span>{stepDone(project,s)?'✓':s.id}</span><span>{s.name[lang as 'ko'|'en']}<small className={styles.detailCount}> · {s.details.length}{t('개',' parts')}</small></span></button>)}</div>
+    <div className={styles.parts}>{items.slice(0,limit).map(s=><button key={s.id} disabled={disabled} aria-pressed={s.id===step?.id} onClick={()=>{onSelect(s.id);setMessage('');}}><span>{stepDone(project,s)?'✓':assemblyReason(project,kit,s)?<><span aria-hidden>🔒</span><span className={styles.srOnly}>{t('선행 필요','Locked')} </span>{s.id}</>:s.id}</span><span>{s.name[lang as 'ko'|'en']}<small className={styles.detailCount}> · {s.details.length}{t('개',' parts')}</small></span></button>)}</div>
     {items.length>limit&&<button onClick={()=>setLimit(limit+40)}>{t('40개 더 보기','Show 40 more')}</button>}
     {step&&<div className={styles.guide}>
       <strong>{step.id} · {step.name[lang as 'ko'|'en']}</strong><p>{t('러너','Runner')} {step.runner} · {t('선행 부품군','Prerequisites')}: {kit.parts.find(p=>p.id===step.group)!.dependsOn.join(', ')||t('없음','None')}</p>
       <p>{reason?reasons[reason]:t('결합 가능한 단계입니다.','This assembly stage is available.')}</p>
+      {sheet}
       {!stepDone(project,step)&&<>
-        <svg className={styles.runner} viewBox="0 0 240 78" role="img" aria-label={t('가상 러너 게이트 상태','Virtual runner gate state')}><path d="M10 10H230" stroke="currentColor" strokeWidth="6"/><rect x="55" y="45" width="130" height="28" fill="none" stroke="currentColor"/>{Array.from({length:step.gates},(_,i)=><line key={i} x1={70+i*50} y1="10" x2={70+i*50} y2={(bits&(1<<i))?25:45} stroke={(bits&(1<<i))?'#80bb9a':'#e9b365'} strokeWidth="4"/>)}</svg>
-        <div className={styles.buttons}>{project.mode==='expert'?Array.from({length:step.gates},(_,i)=><button key={i} disabled={disabled||!!(bits&(1<<i))} onClick={()=>onChange(prepareStep(project,kit,step,'cut',i))}>{t(`게이트 ${i+1} 자르기`,`Cut gate ${i+1}`)}</button>):<button disabled={disabled||cut} onClick={()=>onChange(prepareStep(project,kit,step,'cut'))}>{t('러너에서 분리','Release from runner')}</button>}
-          {project.mode==='expert'&&<button disabled={disabled||!cut||project.assembly.sanded.includes(step.id)} onClick={()=>onChange(prepareStep(project,kit,step,'sand'))}>{project.assembly.sanded.includes(step.id)?t('샌딩 완료','Sanded'):t('게이트 자국 샌딩','Sand gate remnants')}</button>}
-        </div>
+        <RunnerBench key={step.id} gates={project.mode==='expert'?step.gates:1} bits={project.mode==='expert'?bits:cut?1:0} expert={project.mode==='expert'} sanded={project.assembly.sanded.includes(step.details[0])} disabled={disabled} lang={lang} onCut={i=>onChange(prepareStep(project,kit,step,'cut',i))} onSand={()=>onChange(prepareStep(project,kit,step,'sand'))}/>
+        {peers>0&&<button disabled={disabled} onClick={()=>onChange(prepareSame(project,kit,step))}>{t(`같은 부품 ${peers}개도 한 번에 다듬기`,`Clean up ${peers} identical parts too`)}</button>}
         <p>{t('화면의 주황색 부품을 마우스로 끌어 맞추고, 화면 위 버튼으로 돌립니다.','Drag the amber part into place and turn it with the buttons over the view.')}</p>
         <button disabled={disabled} onClick={onFocus}>{t('선택 부품 확대 보기','Focus selected part')}</button>
         <details className={styles.fine}><summary>{t('숫자로 미세 조정','Fine-tune with numbers')}</summary>
